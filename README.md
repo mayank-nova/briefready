@@ -1,31 +1,170 @@
 # BriefReady
 
-Every line has a source span — or says **“To be confirmed.”**
+**Paste a client's message. See what is confirmed, what is unclear and what is missing, with the client's own words as proof.**
 
-BriefReady turns one messy client message (WhatsApp, email, or Slack) into an auditable pre-quote brief where every extracted claim links to an exact character span in the client's original words.
+**Live site: https://brief-ready.duckdns.org** · no login, works on phones
 
-## What's Inside
+![A client message with vague words circled and clear details underlined](docs/images/message.png)
 
-- **`frontend-preview/`** — Interactive zero-login frontend workbench preview (`Obsidian`, `Swiss`, `Paper`, `Blueprint`, and `Espresso` themes + 6 proof accents, typography & corner controls):
-  - **Workspace:** Source message proof viewer (`msg_1`), bi-directional click-to-prove highlighting (`[start:end]` offsets), inline editing, row locking, follow-up reply diff (`msg_2`) with conflict resolution, ranked top-5 blocker questions, confirmed-only brief summary, and PII masking preview.
-  - **AI vs BriefReady Demo:** Side-by-side comparison showing silent LLM guesses and missed hedges (`"maybe Meta ads"`) against offset-verified BriefReady outputs.
-- **`index.html`** — Round 1 interactive pitch deck (12 slides, keyboard navigation, speaker notes, print-to-PDF).
-- **`BriefReady-Round1.pdf`** / **`BriefReady-Round1.pptx`** — Exported Round 1 pitch deck.
-- **`build_pptx.py`** — Script that generates `BriefReady-Round1.pptx`.
+## The problem
 
-## Run Locally
+Freelancers get project requests by chat: *"Build a modern website quickly."* That does not say how many pages, who writes the text, or what "quickly" means. If the freelancer guesses, the client and the builder expect different things.
 
-No build step required for the preview:
+Asking a chatbot to write the brief makes this worse, because it fills the gaps with details that sound right. BriefReady does the opposite. It shows the gaps, and writes the questions to ask.
 
-```bash
-python -m http.server 4177 --directory frontend-preview
+## What it does
+
+- **Sorts every detail** into Confirmed, Unclear or Missing, and shows the client's exact words for it.
+- **Marks up the message.** Vague words like "modern", "soon" and "around" are circled, with a note saying what to ask.
+- **Builds an editable brief.** Anything not settled says "To be confirmed". The checklist holds confirmed details only.
+- **Writes up to five questions**, most important first, ready to copy or open in Email or WhatsApp.
+- **Reads the client's replies**, shows what changed, and lists what is still missing.
+
+| After the client replies | The brief | The questions |
+|---|---|---|
+| ![A reply that settles the budget, pages and date, with a list of what is still missing](docs/images/reply.png) | ![The brief with counts of confirmed, unclear and missing details](docs/images/brief.png) | ![Four questions ready to copy](docs/images/questions.png) |
+
+## Try it in one minute
+
+1. Open the [check page](https://brief-ready.duckdns.org/check/) and paste this made-up message:
+
+   > Hi! We run a small yoga studio and need a website with class timings and online booking. Maybe a blog later. Budget is around 40k and we want it live soon. My sister Meera will approve the design.
+
+2. Look at the circled words, then open **Brief** and **Questions**.
+3. Go back to **Message** and add this as the client's reply:
+
+   > Budget is 45,000 rupees. 5 pages is enough. It has to go live on 1 March 2027. I will send all the text and photos.
+
+"Around 40k" and "soon" turn into firm answers, and the old answers stay on record. The AI's wording can differ a little each time. The sample messages on the same page work without AI.
+
+## How it works
+
+```mermaid
+flowchart LR
+  A[Client's message] --> B[Remove emails, phone numbers<br/>and orders to a computer]
+  B --> C[Gemini lists facts<br/>with exact quotes]
+  C --> D[Code finds each quote<br/>in the real message]
+  D --> E[Code looks for doubt:<br/>maybe, around, not, a question]
+  E --> F[Code finds the gaps<br/>and writes questions]
+  F --> G[Person edits, copies<br/>and sends]
+  A -. AI off or busy .-> H[Built-in rules<br/>in the browser] -.-> G
 ```
 
-Then open `http://127.0.0.1:4177/` (or open `frontend-preview/index.html` directly in a browser).
+**The AI drafts, the code checks, and the person decides.** A detail becomes Confirmed only if all three are true:
+
+1. The AI says the client was firm about it.
+2. The quote is really in the message, character for character.
+3. No rule finds doubt around it.
+
+The rules can only move a detail down to Unclear. They never move one up. For example, "maybe Meta ads" is a real quote, but it is not a yes.
+
+### Main technical decisions
+
+| Decision | Why |
+|---|---|
+| The AI never gives us positions. Our code finds each quote itself | A made-up quote cannot be found, so it can never be Confirmed |
+| The doubt rules are plain code, not a second AI | The same words always give the same result, and each rule can be tested |
+| No database and no accounts | Client messages are private. The brief stays in the browser and is sent along with each reply |
+| Rules also run in the browser | The site still works when the AI is busy, or when the person switches AI off |
+| The website is plain HTML, CSS and JavaScript | No build step, so it is quick to load and easy to read. Next.js is used only for the API |
+| Website and API are one Vercel project | They are always published together, so they cannot get out of step |
+
+The API is described in [backend/README.md](backend/README.md).
+
+## The three improvements we named in Round 1
+
+| Improvement | Status | Proof |
+|---|---|---|
+| **Grounding Gate**: a quote alone is not enough to be Confirmed | Built | 102 labelled phrases: 57 that must be marked Unclear and 45 that must stay Confirmed. All pass |
+| **Locked Reply Diff**: a reply never silently overwrites anything | Built | Tests check that your own edits always win, that old answers stay on record, and that two different answers become a question |
+| **Span Test Harness**: every quote is checked by position | Built | Tests cut each quote out of the message by its position and compare it, for the message and for replies |
+
+The 102 phrases test the checking code. We have not yet measured the whole tool against the AI on its own, which was also part of the plan.
+
+### What changed since the plan
+
+- **AI:** the plan named the Claude API. We use Google Gemini, which has a free plan.
+- **Test phrases:** we planned 25 to 30 and have 102.
+- **Checklist:** the API covers the eight planned details. The website adds two more, the goal and the rounds of changes.
+- **Locking:** there is no separate lock button. Any line you edit is kept as you wrote it.
+
+## Run it yourself
+
+You need [Node.js](https://nodejs.org) 22.12 or newer (22, 24 or 26).
+
+```bash
+git clone https://github.com/mayank-nova/briefready.git
+cd briefready/backend
+npm install
+npm run dev
+```
+
+In a second terminal, from the `briefready` folder:
+
+```bash
+node tests/serve.mjs
+```
+
+Open http://127.0.0.1:4190. The samples and the built-in rules work straight away.
+
+To use the AI as well, copy `backend/.env.example` to `backend/.env.local`, add a free Gemini key from [Google AI Studio](https://aistudio.google.com), and start `npm run dev` again. Never commit that file.
+
+### Tests
+
+| From | Command | Checks |
+|---|---|---|
+| `backend` | `npm test` | 143 tests of the quote finder, the doubt rules, replies and the API |
+| `briefready` | `node --test tests/*.test.mjs` | 41 tests of the browser rules, and of the website together with the real API code |
+
+No key is needed. Run `npm install` in `backend` first.
+
+## Privacy, safety and access
+
+- **Before the AI sees anything**, emails, phone numbers and lines that give orders to a computer are removed. Names and other text are sent.
+- **Nothing is stored on our server**, and we ask Google not to keep the conversation. On Google's free plan, Google may use what is sent to improve its products. For private messages, switch off "Read with AI" and the text stays in the browser.
+- **Nothing is sent to the client automatically.** The person copies or sends the questions.
+- **Copied text hides emails and phone numbers** unless the person turns that off.
+- **The API key stays on the server.** Requests have a size limit and a limit of 10 a minute per visitor.
+- **Status is a word and a symbol, not only a colour.** Keyboard focus is always visible, and people who turn off motion on their device get no big animations.
+
+The full text is on the [privacy page](https://brief-ready.duckdns.org/privacy/).
+
+## Known limits
+
+- The AI can read the same message slightly differently each time.
+- The doubt rules are word lists in English and some Hindi in English letters, so they miss unusual phrasing. For example, "before Easter" can pass as a firm date.
+- The free Gemini plan has a daily limit. After that, the built-in rules take over for new messages.
+- The request limit is counted on each server copy, so it only slows down casual misuse.
+
+**Left out on purpose:** prices, contracts, file uploads, accounts and links to other tools. BriefReady does one job, before the quote.
+
+## What comes next
+
+1. Compare the whole tool with the AI on its own, using full client messages with known answers.
+2. Watch freelancers use it on their own client messages, and fix what slows them down.
+3. Add more phrases and languages to the doubt rules.
+
+## What we used
+
+| Kind | Used |
+|---|---|
+| AI model in the product | Google Gemini: `gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as the backup |
+| Libraries | Next.js, React, Zod, `@google/genai`. For tests and types: Vitest, TypeScript |
+| Services | Vercel (hosting), DuckDNS (web address), Google Fonts (Archivo, Literata, Shantell Sans, JetBrains Mono) |
+| Datasets | None. All example messages are made up |
+| Website template | None |
+| AI help while building | Claude Code helped write the website, the API, the tests and this page. Those commits carry a `Co-Authored-By` line |
+
+## Project layout
+
+| Folder | What is inside |
+|---|---|
+| [`site/`](site) | The website |
+| [`backend/`](backend) | The API: the AI call, the quote finder and the doubt rules |
+| [`tests/`](tests) | Website tests, and a small server that runs both parts locally |
+| [`docs/round-1/`](docs/round-1) | The Round 1 pitch deck |
+| [`docs/early-designs/`](docs/early-designs) | Design ideas we tried first. Not part of the product |
 
 ## Team
 
-- Mayank Joshi
-- Vihaan Garg
-- Aditya Kumar
-- Shiv Pandey
+Mayank Joshi · Vihaan Garg · Aditya Kumar · Shiv Pandey

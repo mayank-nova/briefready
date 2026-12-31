@@ -897,4 +897,4 @@ End firmly on the closing line and invite judge questions!
 
 
 if __name__ == "__main__":
-    build_deck(Path(r"C:\Users\mayan\.gemini\antigravity\scratch\briefready-round1\BriefReady-Round1.pptx"))
+    build_deck(Path(__file__).with_name("BriefReady-Round1.pptx"))

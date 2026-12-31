@@ -38,13 +38,13 @@ message -> AI lists facts with quotes -> code checks each quote -> code finds th
 | `lib/brief.ts` | Edit, lock, delete and copy. Safe to use in the browser |
 | `lib/http.ts` | Request size limit, rate limit and clean errors |
 
-## Connecting `frontend-preview/`
+## How the website uses it
 
-It does not call this API yet, and it uses some different point names. The backend has `features`, `pages`, `deadline`, `budget`, `content`, `approver`, `done` and `design`. The preview also has `goal` and `revisions`, and has no `done` or `design`.
+`site/js/reader.js` calls this API. The API covers `features`, `pages`, `deadline`, `budget`, `content`, `approver`, `done` and `design`. The website adds `goal` and `revisions` with its own rules, and hides emails and phone numbers before it sends anything.
 
 ## Going live on Vercel
 
-Set the project's root directory to `backend` and add `GEMINI_API_KEY` in Vercel's settings.
+The `vercel.json` in the main folder publishes the website and this API as one project. Publish from the main folder and add `GEMINI_API_KEY` in Vercel's settings.
 
 ## Known limits
 
