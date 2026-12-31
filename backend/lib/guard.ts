@@ -1,0 +1,171 @@
+// Plain rules that catch a real quote being treated as a firm "yes".
+// They can only downgrade a fact. They never promote one to Confirmed.
+
+import type { Slot } from "./types";
+import { normalize } from "./verify";
+
+const HEDGE = [
+  "maybe", "may be", "perhaps", "possibly", "probably", "ideally", "hopefully", "preferably",
+  "might", "tentative(?:ly)?", "i think", "i guess", "we think", "not sure", "unsure", "not decided",
+  "undecided", "don'?t know", "thinking (?:about|of)", "considering", "would be nice", "nice to have",
+  "if possible", "if (?:the )?budget allows", "depends", "or so", "tbd", "later on", "in (?:the )?future",
+  "may(?= (?:need|want|add|have|also|not|require|get|go|use)\\b)",
+  "(?:around|about|approx(?:imately)?\\.?|roughly|nearly|almost|like|lagbhag|kareeb)(?= ?(?:rs\\.? ?|inr ?|[$₹€£] ?)?\\d)",
+  "would love", "some ?day", "one day", "eventually", "at some point", "(?:was|were|are|been|just) thinking", "wondering",
+  "let'?s see", "we'?ll see", "if (?:needed|required|you can|we can|there'?s time|time allows)", "can stretch", "open to",
+  "not (?:convinced|certain|final|fixed)",
+  "optional(?:ly)?", "sometime", "would prefer", "we'd prefer", "i'd prefer", "either", "could (?:be|have)", "not a priority",
+  "(?:budget|deadline) was", "and see", "aa?s ?paa?s",
+  "shayad", "ho sakta", "dekhte", "dekhenge", "dekhna", "sochte", "sochenge", "soch rahe", "pata nahi", "baad mein", "baad me",
+].join("|");
+const HEDGE_RE = new RegExp(`(?<![\\w'])(?:${HEDGE})(?![\\w'])|\\d ?-?ish\\b`, "i");
+const HEDGE_ALONE_AFTER = new RegExp(`^\\s*[,(-]\\s*(${HEDGE})\\s*(?:[.,;!?)\\n]|$)`, "i");
+const HEDGE_ALONE_BEFORE = new RegExp(`(?:^|[.,;!?\\n])\\s*(${HEDGE})\\s*,\\s*$`, "i");
+
+const NEGATION_RE =
+  /(?<![\w'])(?:no|not|without|never|none|except|excluding|instead of|skip|drop|avoid|remove|leave out|against|no longer|nahi|nahin|bina|cannot|(?:do|does|did|is|are|was|wo|ca|would|should)n'?t)(?![\w'])/i;
+// "no more than 5 pages" and "no later than 15 Feb" are firm limits, not refusals.
+const NOT_REALLY_NEGATION =
+  /\b(?:(?:no|not)\s+(?:later|more|less|fewer|longer|only|just|problem)|not\s+(?:a|one)\s+(?:single\s+)?(?:day|page|rupee)|without\s+(?:fail|delay))\b/gi;
+const NEGATION_AFTER =
+  /\bnahin?\b|(?:not|n'?t|nahi|nahin)\s+(?:be\s+)?(?:needed|required|necessary|important|confirmed|final(?:ised|ized)?|decided|ready|chahiye)\b/i;
+
+const VAGUE_RE =
+  /\b(?:modern|quick(?:ly)?|fast|soon|asap|urgent(?:ly)?|nice|clean|professional|simple|premium|cheap|affordable|reasonable|good|great|cool|attractive|unique|jaldi|accha|achha|sasta)\b/i;
+const VAGUE_AMOUNT_RE = /\b(?:few|some|several|couple|many|multiple|low|small|tight|flexible|kuch)\b/i;
+const VAGUE_DATE_RE =
+  /\b(?:(?:next|this|coming|end of(?: the)?) (?:week|month|quarter|year)|month end|year end)\b/i;
+
+/** "I want a chatbot but I am not convinced" */
+const DOUBT_AFTER_BUT =
+  /^[^.;!?]{0,40}?\b(?:but|lekin|magar)\b[^.;!?]*?\b(not (?:sure|convinced|certain|decided|final)|let'?s see|we'?ll see|depends|no budget)\b/i;
+
+const NO_ANSWER_RE =
+  /\b(?:no|not|without|don'?t|haven'?t|hasn'?t|nahi|koi)\b.*\b(?:date|deadline|budget|limit|idea|figure|number|fixed|set|decided|decide|final|sure)\b|\b(?:date|deadline|budget)\b.*\bnahi\b|\b(?:to be|will be|yet to|need to|still) (?:be )?(?:discuss|decide|agree|confirm|final)/i;
+
+/** "and we need…" starts a fresh commitment, so an earlier "maybe" stops there. */
+const FRESH_START = /(?:\b(?:and|aur|so)\s+|:\s*)(?=(?:we|i|it|please|pls|must|need|want|have|let)\b)/gi;
+
+const lastEnd = (re: RegExp, s: string) => {
+  let end = 0;
+  for (const m of s.matchAll(re)) end = m.index + m[0].length;
+  return end;
+};
+
+const NUMBER_WORDS: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  eleven: 11, twelve: 12, fifteen: 15, twenty: 20,
+};
+const SCALE: Record<string, number> = { k: 1e3, thousand: 1e3, lakh: 1e5, lac: 1e5, crore: 1e7 };
+
+/** Numbers in a text: "50k", "₹50,000" and "50000" all come out as 50000. */
+export function numbersIn(s: string): number[] {
+  const out: number[] = [];
+  for (const m of normalize(s).matchAll(/(\d[\d,]*(?:\.\d+)?)(?:\s*(k|thousand|lakh|lac|crore)s?\b)?/gi)) {
+    const n = Number(m[1].replace(/,/g, ""));
+    out.push(Math.round(n * (m[2] ? SCALE[m[2].toLowerCase()] : 1) * 100) / 100);
+  }
+  for (const w of s.toLowerCase().match(/[a-z]+/g) ?? []) if (w in NUMBER_WORDS) out.push(NUMBER_WORDS[w]);
+  return out;
+}
+
+const FILLER = new Set(
+  "a an the and or of for to in on by is are be with our we i my your you it its has have need needs want wants this that already will should can let please us client site website".split(" "),
+);
+const contentWords = (s: string) =>
+  (normalize(s).toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => !FILLER.has(w));
+const sameWord = (a: string, b: string) =>
+  a === b || (a.length > 3 && b.length > 3 && a.slice(0, 4) === b.slice(0, 4));
+
+const YES_RE = /^\W*(?:\d+[.)]\s*)?(?:yes|yep|yeah|yup|ok|okay|sure|correct|right|confirmed|haan|ji|theek)\b/i;
+
+export type GuardInput = {
+  slot: Slot;
+  value: string;
+  message: string;
+  start: number;
+  end: number;
+  /** The question a "yes" is answering. Only used when the quote is a yes. */
+  context?: string;
+};
+
+/** Returns the reasons this fact cannot be Confirmed. An empty list means it passed. */
+export function guard({ slot, value, message, start, end, context }: GuardInput): string[] {
+  const text = normalize(message);
+  const quote = text.slice(start, end);
+  const reasons: string[] = [];
+
+  // Work out the part of the sentence the quote belongs to.
+  const breaks = /[;!?()]|\.(?!\d)|,(?!\d)|\s-\s(?!\d)|\s(?=(?:but|however|lekin|magar)\b)| {2,}/gi;
+  const rawMessage = message.replace(/\r?\n/g, (m) => ";".repeat(m.length)); // a new line ends a thought
+  const clauseText = normalize(rawMessage);
+  const clauseStart = lastEnd(breaks, clauseText.slice(0, start));
+  const nextBreak = clauseText.slice(end).search(breaks);
+  const clauseEnd = nextBreak < 0 ? text.length : end + nextBreak;
+
+  const lead = text.slice(clauseStart, start);
+  const before = lead.slice(lastEnd(FRESH_START, lead));
+  const after = text.slice(end, clauseEnd).split(/\s(?:and|aur)\s/i)[0];
+  const restOfText = clauseText.slice(end);
+
+  // 1. Hedge words: "maybe", "ideally", "shayad"
+  const hedge =
+    (before + quote).match(HEDGE_RE)?.[0] ??
+    after.match(HEDGE_RE)?.[0] ??
+    text.slice(end, clauseEnd).match(/\band see$/i)?.[0] ??
+    restOfText.match(HEDGE_ALONE_AFTER)?.[1] ??
+    restOfText.match(DOUBT_AFTER_BUT)?.[1] ??
+    clauseText.slice(0, clauseStart).match(HEDGE_ALONE_BEFORE)?.[1];
+  if (hedge) reasons.push(`unsure word: "${hedge.trim()}"`);
+
+  // 2. Negation the AI dropped: "no booking needed" read as "booking"
+  const valueSaysNo = NEGATION_RE.test(normalize(value));
+  const clean = (s: string) => s.replace(NOT_REALLY_NEGATION, "");
+  const negation = clean(before + quote).match(NEGATION_RE)?.[0] ?? clean(after).match(NEGATION_AFTER)?.[0];
+  if (negation && !valueSaysNo && !hedge) reasons.push(`the client said "${negation.trim()}"`);
+
+  // 3. Vague words with no clear meaning
+  const checksQuote = slot === "deadline" || slot === "budget" || slot === "pages" || slot === "done";
+  const vagueText = checksQuote ? `${value} ${quote}` : value;
+  const vague =
+    vagueText.match(VAGUE_RE)?.[0] ??
+    (slot === "pages" || slot === "budget" ? vagueText.match(VAGUE_AMOUNT_RE)?.[0] : undefined) ??
+    (slot === "deadline" ? vagueText.match(VAGUE_DATE_RE)?.[0] : undefined);
+  if (vague) reasons.push(`vague word: "${vague}"`);
+
+  // 4. A question is not an agreement. "Can you build…" is a polite request, so it is allowed.
+  const sentenceEnd = clauseText.slice(end).search(/[.!?;](?!\d)/);
+  if (sentenceEnd >= 0 && clauseText[end + sentenceEnd] === "?") {
+    const sentenceStart = lastEnd(/[.!?;](?!\d)/g, clauseText.slice(0, start));
+    const sentence = clauseText.slice(sentenceStart, end + sentenceEnd).trim();
+    const isPolite = /^(?:hi|hey|hello)?\W*(?:can|could|would|will) you (?:please )?(?:build|make|create|design|develop)\b/i.test(sentence);
+    const startsAsQuestion = /^(?:can|could|would|will|should|do|does|is|are|what|which|how|when|who)\b/i.test(sentence);
+    if (!isPolite && (startsAsQuestion || end + sentenceEnd === clauseEnd)) reasons.push("the client asked this as a question");
+  }
+
+  // 5. Two numbers where we need one: "5-7 pages", "3 or 5 pages", "5 pages, maybe 7"
+  if (slot === "pages" || slot === "budget") {
+    const joined = /\d\s*(?:k|lakhs?)?\s*(?:-|to|or|ya|se)\s*(?:rs\.?|[$₹€£])?\s*\d/i;
+    const wholeClause = text.slice(clauseStart, clauseEnd);
+    const secondThought = /^\s*[,(-]?\s*(?:or|ya|maybe|perhaps|possibly|may be|shayad|up to)\s+(?:even\s+)?(?:rs\.?|[$₹€£])?\s*\d/i;
+    const mayChange = /^[^.;!?]{0,20}\b(?:could|might|may) be (?:fewer|more|less)\b/i;
+    if (joined.test(wholeClause) || secondThought.test(text.slice(end)) || mayChange.test(text.slice(end))) reasons.push("the client gave more than one number");
+  }
+
+  // 6. "No fixed date" and "budget to be discussed" are firm words, but not an answer
+  if (slot !== "features" && slot !== "design" && !/\d/.test(quote) && NO_ANSWER_RE.test(clean(quote))) {
+    reasons.push("the client has not decided this yet");
+  }
+
+  // 7. The value must come from the client's words, not from the AI
+  const support = YES_RE.test(quote) && context ? `${quote} ${context}` : quote;
+  const known = numbersIn(support);
+  const extra = numbersIn(value.replace(/\bone\b/gi, "")).filter((n) => !known.includes(n));
+  if (extra.length) reasons.push(`number not in the client's words: ${extra.join(", ")}`);
+  const words = contentWords(value).filter((w) => !/\d/.test(w) && !(w in NUMBER_WORDS));
+  const supportWords = contentWords(support);
+  const matched = words.filter((w) => supportWords.some((s) => sameWord(w, s)));
+  if (words.length && matched.length < words.length / 2) reasons.push("the quote does not say this");
+
+  return reasons;
+}

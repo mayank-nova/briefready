@@ -1,0 +1,53 @@
+# BriefReady backend
+
+The AI, the checker and the API. It reads a client's message and returns what is confirmed, unclear and missing, with the client's exact words as proof.
+
+message -> AI lists facts with quotes -> code checks each quote -> code finds the gaps -> brief + questions
+
+## Run it
+
+1. `cd backend`, then `npm install`
+2. Copy `.env.example` to `.env.local` and add a free Gemini key from https://aistudio.google.com
+3. `npm run dev`. The API runs at http://localhost:3000/api
+
+`GET /api/sample` and `npm test` work without a key. Never commit `.env.local`.
+
+## API
+
+| Request | Send | Get back |
+|---|---|---|
+| `GET /api/sample` | nothing | `{ brief, afterReply }`, the dental example |
+| `POST /api/analyze` | `{ text }` | a `Brief` |
+| `POST /api/reply` | `{ brief, reply }` | the updated `Brief` |
+
+- The shape of a `Brief` is in `lib/types.ts`.
+- Errors return `{ error }`, already written for users to read.
+- To highlight a quote, use `item.source.start` and `item.source.end` on the message with id `item.source.messageId`.
+- `item.aiStatus` is what the AI said. `item.status` is the answer after our checks.
+- Nothing is stored. The page keeps the brief and sends it back with each reply.
+
+## Files
+
+| File | Job |
+|---|---|
+| `lib/extract.ts` | Asks Gemini for the facts. The only file that uses the AI |
+| `lib/verify.ts` | Finds each quote in the real message |
+| `lib/guard.ts` | Catches "maybe", "no", vague words, questions and invented numbers |
+| `lib/gaps.ts` | Finds what is missing and writes up to 5 questions |
+| `lib/merge.ts` | Builds the brief and adds client replies. Locked items never change |
+| `lib/brief.ts` | Edit, lock, delete and copy. Safe to use in the browser |
+| `lib/http.ts` | Request size limit, rate limit and clean errors |
+
+## Connecting `frontend-preview/`
+
+It does not call this API yet, and it uses some different point names. The backend has `features`, `pages`, `deadline`, `budget`, `content`, `approver`, `done` and `design`. The preview also has `goal` and `revisions`, and has no `done` or `design`.
+
+## Going live on Vercel
+
+Set the project's root directory to `backend` and add `GEMINI_API_KEY` in Vercel's settings.
+
+## Known limits
+
+- The rules in `lib/guard.ts` are word lists, so they miss unusual phrasing.
+- Gemini's free tier has a request limit for the whole Google project, and Google can use what you send to improve its products. Use made-up messages only.
+- The rate limit is per server copy, so it only slows down casual abuse.
