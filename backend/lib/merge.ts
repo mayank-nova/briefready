@@ -24,7 +24,7 @@ function sameValue(slot: Slot, a: string, b: string): boolean {
 
 /** Below this, the second AI is doubtful enough to ask the client. Chosen on test set 1, where no firm detail scored under 0.42. */
 export const SURE_ENOUGH = 0.4;
-export const SECOND_DOUBT = "a second AI check was not sure the client has settled this";
+export const SECOND_DOUBT = "a second AI thinks the client may not have settled this";
 
 /** Checks one AI fact against the real message. Only a fact with no reasons stays Confirmed. */
 export function checkFact(fact: Fact, message: Message, id: string, context?: string): Item {

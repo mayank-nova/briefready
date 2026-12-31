@@ -45,25 +45,29 @@ flowchart TB
   B --> C[Gemini lists facts<br/>with exact quotes]
   C --> D[Code finds each quote<br/>in the real message]
   D --> E[Code looks for doubt:<br/>maybe, around, not, a question]
-  E --> F[Code finds the gaps<br/>and writes questions]
+  E --> S[A second AI looks for doubt<br/>that the word lists miss]
+  S --> F[Code finds the gaps<br/>and writes questions]
   F --> G[Person edits, copies<br/>and sends]
   A -. AI off or busy .-> H[Built-in rules<br/>in the browser] -.-> G
 ```
 
-**The AI drafts, the code checks, and the person decides.** A detail becomes Confirmed only if all three are true:
+**The AI drafts, the code checks, and the person decides.** A detail becomes Confirmed only if all of these are true:
 
 1. The AI says the client was firm about it.
 2. The quote is really in the message, character for character.
 3. No rule finds doubt around it.
+4. The second AI does not doubt it. If that AI is busy, the first three still apply.
 
-The rules can only move a detail down to Unclear. They never move one up. For example, "maybe Meta ads" is a real quote, but it is not a yes.
+The rules and the second AI can only move a detail down to Unclear. They never move one up. For example, "maybe Meta ads" is a real quote, but it is not a yes.
 
 ### Main technical decisions
 
 | Decision | Why |
 |---|---|
 | The AI never gives us positions. Our code finds each quote itself | A made-up quote cannot be found, so it can never be Confirmed |
-| The doubt rules are plain code, not a second AI | The same words always give the same result, and each rule can be tested |
+| The doubt rules are plain code | The same words always give the same result, and each rule can be tested |
+| A second AI can only add a doubt | It catches phrasing that no word list has. It can never turn Unclear into Confirmed, so the worst it can do is ask one question too many |
+| Three AI models wait in line | Each has its own limit at Google. If one is busy or used up, the next one reads the message |
 | No database and no accounts | Client messages are private. The brief stays in the browser and is sent along with each reply |
 | Rules also run in the browser | The site still works when the AI is busy, or when the person switches AI off |
 | The website is plain HTML, CSS and JavaScript | No build step, so it is quick to load and easy to read. Next.js is used only for the API |
@@ -77,9 +81,9 @@ The first version of each one works now. Round 3 finishes them.
 
 | Improvement | Working in Round 2 | Round 3 target |
 |---|---|---|
-| **1. Grounding Gate**: a quote alone is not enough to be Confirmed | 138 labelled phrases: 80 that must be marked Unclear and 58 that must stay Confirmed. All pass. It is also [measured against the AI alone](#briefready-compared-with-the-ai-alone) | Repeat the comparison with real client messages, shared with permission |
+| **1. Grounding Gate**: a quote alone is not enough to be Confirmed | 138 labelled phrases: 80 that must be marked Unclear and 58 that must stay Confirmed. All pass. A second AI looks for doubt that the rules miss. Both are [measured against the AI alone](#briefready-compared-with-the-ai-alone) | Repeat the comparison with real client messages, shared with permission |
 | **2. Locked Reply Diff**: a reply never silently overwrites anything | Tests check that your own edits always win, that old answers stay on record, and that two different answers become a question | Measure how often a reply is read correctly, with labelled replies |
-| **3. Span Test Harness**: every quote is checked by position | Tests cut each quote out of the message by its position and compare it. In the comparison below, all 102 quotes shown matched | Run every test automatically on each push to GitHub |
+| **3. Span Test Harness**: every quote is checked by position | Tests cut each quote out of the message by its position and compare it. They also do this in 10,000 random conversations with a careless pretend AI | Run every test automatically on each push to GitHub |
 
 ### BriefReady compared with the AI alone
 
@@ -94,6 +98,16 @@ For example, the AI alone accepted "by Friday", "in three weeks" and "in Q2" as 
 
 - **What it got wrong:** it accepted "the committee will approve it" as a named approver. We fixed that afterwards and left the numbers as first measured.
 - **Limits of this test:** the messages are made up, and they were written by the same side that built the checks. "AI alone" already has our careful instructions. The AI did not list one of the 93 details at all, so it is not counted.
+
+**Second test, for the second AI.** That mistake showed the limit of word lists, so we added a second AI check. We wrote 24 new messages that avoid the words in our lists, and saved them before building it. We chose its cut-off on the first set only, then ran the new set once.
+
+| Measured on 1 January 2027 | AI alone | With our rules | With the second AI too |
+|---|---|---|---|
+| Needed a question, but was marked Confirmed (lower is better) | 2 of 21 | 2 of 21 | **0 of 21** |
+| Firm, and kept as Confirmed (higher is better) | 47 of 47 | 47 of 47 | 46 of 47 |
+
+- **What it cost:** one firm budget, "70,000", became a question the client did not need.
+- **What this shows:** the rules miss phrasing nobody listed, such as "it would be a shame to miss it", and the second AI caught both cases. These are small numbers. The AI also left out one of the 69 details, so it is not counted.
 
 Every message, answer and result is in [`tests/compare/`](tests/compare).
 
@@ -129,17 +143,17 @@ To use the AI as well, copy `backend/.env.example` to `backend/.env.local`, add 
 
 | From | Command | Checks |
 |---|---|---|
-| `backend` | `npm test` | 182 tests of the quote finder, the doubt rules, replies and the API |
+| `backend` | `npm test` | 200 tests of the quote finder, the doubt rules, the second AI check, replies and the API. Four of them play 10,000 random conversations |
 | `briefready` | `node --test tests/*.test.mjs` | 42 tests of the browser rules, and of the website together with the real API code |
 
 No key is needed. Run `npm install` in `backend` first.
 
-`node tests/compare/compare.mjs` repeats the comparison above on the live site. It takes about 4 minutes and uses 30 AI calls.
+`node tests/compare/compare.mjs` repeats the first comparison above on the live site, and `node tests/compare/compare.mjs 2` the second. Each takes about 4 minutes. They replace the saved results, and the first one now includes the second AI check.
 
 ## Privacy, safety and access
 
 - **Before the AI sees anything**, emails, phone numbers and lines that give orders to a computer are removed. Names and other text are sent.
-- **Nothing is stored on our server**, and we ask Google not to keep the conversation. On Google's free plan, Google may use what is sent to improve its products. For private messages, switch off "Read with AI" and the text stays in the browser.
+- **Nothing is stored on our server**, and we ask Google not to keep the conversation where it offers that choice. On Google's free plan, Google may use what is sent to improve its products. For private messages, switch off "Read with AI" and the text stays in the browser.
 - **Nothing is sent to the client automatically.** The person copies or sends the questions.
 - **Copied text hides emails and phone numbers** unless the person turns that off.
 - **The API key stays on the server.** Requests have a size limit and a limit of 10 a minute per visitor.
@@ -151,7 +165,8 @@ The full text is on the [privacy page](https://brief-ready.duckdns.org/privacy/)
 
 - The AI can read the same message slightly differently each time.
 - The doubt rules are word lists in English and some Hindi in English letters, so they miss unusual phrasing.
-- The free Gemini plan has a daily limit. After that, the built-in rules take over for new messages.
+- The free Gemini plan has a daily limit for each model. When all three are used up, the built-in rules take over for new messages, and replies wait until the AI is back.
+- The second AI sometimes doubts a clear detail, so the client may get a question they already answered.
 - The request limit is counted on each server copy, so it only slows down casual misuse.
 
 **Left out on purpose:** prices, contracts, file uploads, accounts and links to other tools. BriefReady does one job, before the quote.
@@ -167,7 +182,7 @@ The three Round 3 targets are in [the table above](#our-three-named-improvements
 
 | Kind | Used |
 |---|---|
-| AI model in the product | Google Gemini: `gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as the backup |
+| AI model in the product | Google Gemini: `gemini-3.5-flash-lite` reads the message, with `gemini-3.1-flash-lite` and `gemini-helium` as backups. `gemini-decision-2` does the second check |
 | Libraries | Next.js, React, Zod, `@google/genai`. For tests and types: Vitest, TypeScript |
 | Services | Vercel (hosting), DuckDNS (web address), Google Fonts (Archivo, Literata, Shantell Sans, JetBrains Mono) |
 | Datasets | None. All example messages are made up |
