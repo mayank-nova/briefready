@@ -24,7 +24,7 @@ message -> AI lists facts with quotes -> second AI scores the confirmed ones -> 
 - Errors return `{ error }`, already written for users to read.
 - To highlight a quote, use `item.source.start` and `item.source.end` on the message with id `item.source.messageId`.
 - `item.aiStatus` is what the AI said. `item.status` is the answer after our checks.
-- `item.sure` is the second AI's score, from 0 to 1. Below 0.4 the item becomes unclear. It is not there if the second AI did not run.
+- `item.sure` is the second AI's score, from 0 to 1. Below 0.4 the item becomes unclear. It is not there for pages and budget, which our own code checks, or if the second AI did not run.
 - Nothing is stored. The page keeps the brief and sends it back with each reply.
 
 ## Files

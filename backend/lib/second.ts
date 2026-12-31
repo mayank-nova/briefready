@@ -25,9 +25,12 @@ const CRITERIA = {
     "The client is unsure, only wishing, still deciding or passing on someone else's idea. Or it depends on something else, is about the past, is a taste word that people read differently, or does not really answer this.",
 };
 
+/** These are exact numbers. guard.ts checks them, and this AI often doubted clear ones such as "Six pages". */
+const NUMBERS: readonly Slot[] = ["pages", "budget"];
+
 /** Adds `sure`, the chance from 0 to 1 that the client has settled the detail, to each confirmed fact. */
 export async function addSecondOpinion(client: GoogleGenAI, text: string, facts: Fact[], current?: Brief): Promise<Fact[]> {
-  const asked = facts.map((f, i) => ({ f, key: `f${i}` })).filter(({ f }) => f.status === "confirmed");
+  const asked = facts.map((f, i) => ({ f, key: `f${i}` })).filter(({ f }) => f.status === "confirmed" && !NUMBERS.includes(f.slot));
   if (!asked.length) return facts;
   const before = current?.questions.length
     ? `The web developer had asked:\n${current.questions.map((q) => `- ${q.text}`).join("\n")}\n\nThe client replied:\n`

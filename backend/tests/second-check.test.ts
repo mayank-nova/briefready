@@ -46,9 +46,9 @@ describe("the second AI check", () => {
     expect(item.sure).toBe(0.02);
   });
   it("leaves a detail confirmed when both agree", async () => {
-    read(fact("budget", "45,000"));
+    read(fact("features", "a blog"));
     sure(0.97);
-    expect(get(await first(), "budget")).toMatchObject({ status: "confirmed", sure: 0.97, reasons: [] });
+    expect(get(await first(), "features")).toMatchObject({ status: "confirmed", sure: 0.97, reasons: [] });
   });
   it("can never turn an unclear detail into a confirmed one", async () => {
     read(fact("features", "a blog", { status: "unclear", note: "a wish" }));
@@ -57,35 +57,41 @@ describe("the second AI check", () => {
     expect(decide).not.toHaveBeenCalled(); // nothing confirmed, so nothing to ask
   });
   it.each([Object.assign(new Error("busy"), { status: 429 }), new Error("timeout")])("works without it when it fails: %o", async (error) => {
-    read(fact("budget", "45,000"));
+    read(fact("features", "a blog"));
     decide.mockRejectedValue(error);
-    const item = get(await first(), "budget");
+    const item = get(await first(), "features");
     expect(item.status).toBe("confirmed");
     expect(item.sure).toBeUndefined();
   });
   it.each([{}, { answers: {} }, { answers: { f0: { type: "noul", noul: "yes" } } }, { answers: { f0: { type: "noul", noul: 7 } } }])(
     "ignores an answer it cannot use: %o",
     async (answer) => {
-      read(fact("budget", "45,000"));
+      read(fact("features", "a blog"));
       decide.mockResolvedValue(answer);
-      expect(get(await first(), "budget")).toMatchObject({ status: "confirmed" });
+      expect(get(await first(), "features")).toMatchObject({ status: "confirmed" });
     },
   );
+  it("is not asked about numbers, which our own code checks", async () => {
+    read(fact("budget", "45,000"), fact("pages", "a blog"));
+    sure(0.02);
+    expect(get(await first(), "budget")).toMatchObject({ status: "confirmed", reasons: [] });
+    expect(decide).not.toHaveBeenCalled();
+  });
   it("does not put the client's text in the logs", async () => {
-    read(fact("budget", "45,000"));
+    read(fact("features", "a blog"));
     decide.mockRejectedValue(new Error(TEXT));
     await first();
-    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("45,000");
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("blog");
   });
   it("shows it the question a short reply is answering, and the brief survives the trip", async () => {
-    read(fact("budget", "45,000"));
+    read(fact("features", "a blog"));
     sure(0.97);
     const brief = await first();
     read(fact("content", "Yes, we will", { value: "client provides the text and photos" }));
     const res = await reply(post({ brief, reply: "Yes, we will" }));
     expect(res.status).toBe(200);
     expect(decide.mock.calls[1][0].input).toContain("Who will provide the text and photos");
-    expect(get(await res.json(), "budget").sure).toBe(0.97);
+    expect(get(await res.json(), "features").sure).toBe(0.97);
   });
 });
 

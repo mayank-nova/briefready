@@ -106,7 +106,7 @@ For example, the AI alone accepted "by Friday", "in three weeks" and "in Q2" as 
 | Needed a question, but was marked Confirmed (lower is better) | 2 of 21 | 2 of 21 | **0 of 21** |
 | Firm, and kept as Confirmed (higher is better) | 47 of 47 | 47 of 47 | 46 of 47 |
 
-- **What it cost:** one firm budget, "70,000", became a question the client did not need.
+- **What it cost:** one firm budget, "70,000", became a question the client did not need. Trying replies then showed the same with clear page counts such as "Six pages". So the second AI is no longer asked about page counts and budgets, which our own code checks. The numbers above are as first measured.
 - **What this shows:** the rules miss phrasing nobody listed, such as "it would be a shame to miss it", and the second AI caught both cases. These are small numbers. The AI also left out one of the 69 details, so it is not counted.
 
 Every message, answer and result is in [`tests/compare/`](tests/compare).
