@@ -44,9 +44,11 @@ function issue(x, said) {
   return /second AI|not sure about this/.test(t) ? "Not settled yet. " : cap(t).replace(/[.!?]*$/, ". ");
 }
 /* `echo` repeats the circled words, the way a person would write it in the margin. */
-export function unclear(x, text) {
+/* `kept` is a firm answer from before that a less sure reply does not replace. */
+export function unclear(x, text, kept) {
   const kind = kindOf(x), c = circles(x, text)[0], said = c && fits(c) ? cap(c.text) : "", echo = said ? `${said}?` : "", quote = x.quote || "";
   if (x.isGoal) return { echo: "", say: "The goal is clear. What should people do on the site?" };
+  if (kept) return { echo, say: `You already have “${cut(kept)}”. Ask if that changed.` };
   if (x.against) return { echo: "", say: `This clashes with “${cut(x.against)}”. Which one is right?` };
   if (kind === "goal" || kind === "design") return said && styleIn(said) ? { echo: `${said} how?`, say: "Ask for 2 or 3 sites they like." } : { echo, say: kind === "goal" ? "What is the site for?" : "Ask for 2 or 3 sites they like." };
   if (kind === "deadline") return { echo, say: said && hedgeIn(said) ? "So is there a real deadline?" : `${/\d/.test(said) ? issue(x, said) : ""}Which date exactly?` };

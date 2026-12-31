@@ -41,6 +41,11 @@ const LIKED = (t) => !/@|\b(?:our|my|current|existing|domain|hosted|bought|integ
 const EXACT = rx(`\\b(?:\\d{1,2}(?:st|nd|rd|th)?(?: of)? (?:${MONTH})(?:,? \\d{4})?|(?:${MONTH})\\.? \\d{1,2}(?:st|nd|rd|th)?(?:,? \\d{4})?|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}[/.]\\d{1,2}[/.]\\d{2,4})\\b`, "i");
 const LOOSE = rx(`\\b(next|this|end of(?: the| this| next)?|early|mid|late)[ -](week|month|year|quarter|spring|summer|autumn|fall|winter|${MONTH})\\b|\\b(?:in|within) (?:${N}|a few|a couple of) (?:days?|weeks?|months?)\\b|\\b(?:before|by|in|until|around) (?:${MONTH}|easter|christmas|diwali|new year|eid|holi|black friday|the holidays|summer|spring|autumn|winter)\\b|\\b(?:festive|holiday|wedding|summer|winter) season\\b|\\b(?:tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b`, "i");
 const DUE = rx("\\b(deadline|due|launch(?:es|ing)?|go(?:es)? live|be live|live (?:by|before|on|in)|deliver(?:ed)? by|ready by|opens?|opening)\\b", "i");
+/* "I will send the photos by Friday" and "Send me your quote by Monday" have a date, but not the site's date. */
+const SITE = rx("\\b(?:web ?sites?|site|web ?page|landing page|shop|store|app|platform|portal)\\b(?!(?:'s)? (?:text|content|copy|words|photos?|images?|pictures))", "i");
+const HANDOVER = rx("\\b(?:send|share|give|provide|e?mail|upload|supply|write|take|bring|hand|get you|pass)\\b|\\b(?:reach|with|to|get) you\\b|\\b(?:will|shall) be (?:sent|shared|ready|provided|uploaded|done)\\b", "i");
+const TALK = rx("\\b(?:send|give|share|e?mail|get|need|want)\\b[^.!?]*\\b(?:quote|quotation|proposal|estimate|invoice)\\b|\\b(?:call|meet|speak|talk)(?:ing)? (?:me|us|you|on|at|with|tomorrow|next|this)\\b", "i");
+const otherDate = (t) => !DUE.test(t.replace(/\b(?:ready|delivere?d?) by\b/gi, "")) && (TALK.test(t) || (HANDOVER.test(t) && !WANT.test(t) && !SITE.test(t) && Object.values(ASSET).some((re) => re.test(t))));
 const COUNT = rx(`\\b(${N})(?:\\s*(?:-|–|to|or)\\s*(${N}))?[ -](?:new |main |key |web ?)?(pages?|screens?|sections?|products?|items?|templates?|posts?|videos?)\\b`, "i");
 const SOMEPAGES = rx("\\b(a few|several|some|a couple of|many|lots of|multiple) (?:pages|screens|sections|products|items|templates|posts|videos)\\b", "i");
 const MONEY = rx("(?:₹|\\brs\\.?|\\binr|\\$|\\busd|€|\\beur|£|\\bgbp)\\s?\\d[\\d,.]*\\d*\\s?(?:k|l|lakhs?|m)?\\b|\\b\\d[\\d,.]*\\s?(?:rupees|dollars|euros|pounds|usd|inr|eur|gbp)\\b|(?<=\\b(?:budget|spend|pay|cost|price)\\b[^.!?\\n]{0,40})\\b\\d[\\d,.]*\\s?(?:k|lakhs?)?\\b(?! (?:pages?|rounds?|days?|weeks?|months?))", "i");
@@ -136,7 +141,7 @@ export function analyze(raw, source = 0) {
   }
 
   /* Deadline: a real date beats a rough time, and a rough time beats "soon" */
-  const dated = pick(EXACT), rough = ok.find((c) => LOOSE.test(c.text) && (DUE.test(c.text) || WANT.test(c.text) || /\b(by|before|until|within|need|start)\b/i.test(c.text) || hedged(c).length)) || ok.find((c) => LOOSE.test(c.text)), rush = ok.find((c) => find(HURRY, c.text));
+  const days = ok.filter((c) => !otherDate(c.text)), dated = days.find((c) => EXACT.test(c.text) && !old(c)) || days.find((c) => EXACT.test(c.text)), rough = days.find((c) => LOOSE.test(c.text) && (DUE.test(c.text) || WANT.test(c.text) || /\b(by|before|until|within|need|start)\b/i.test(c.text) || hedged(c).length)) || days.find((c) => LOOSE.test(c.text)), rush = days.find((c) => find(HURRY, c.text));
   if (dated) { const h = hedged(dated).concat(marks(dated, ABOUT), ok.flatMap((c) => marks(c, SOFTDATE))); set("deadline", h.length ? "maybe" : "yes", dated, h.length ? `They gave a date but also said ${quoteList(h)}.` : "The client gave an exact date.", h); doubt("deadline", dated); }
   else if (rough) { const m = find(LOOSE, rough.text), w = { start: rough.start + m.index, end: rough.start + m.index + m[0].length, text: m[0] }, h = hedged(rough), v = [...h, w].sort((a, b) => a.start - b.start); set("deadline", "maybe", rough, `${quoteList(v)} ${v.length > 1 ? "are" : "is"} not a date.`, v); }
   else if (rush) { const v = marks(rush, HURRY); set("deadline", "maybe", rush, `${quoteList(v)} is not a date.`, v, { val: v[0].text[0].toUpperCase() + v[0].text.slice(1) }); }
@@ -197,7 +202,7 @@ export function analyze(raw, source = 0) {
   if (items.features && feats.every((c) => extra.has(c))) items.features.model = true;
   for (const x of found) if (x.s === "yes" && !(liked && x.id === "design") && !["goal", "features", "excluded", "revisions", "pages", "budget"].includes(x.id)) { const c = ok.find((y) => y.start === x.start && y.end === x.end); if (c && firmness(c) < DOUBT) Object.assign(x, { s: "maybe", why: UNSETTLED, vague: whole(c) }); }
   for (const [slot, id, lacking] of FILLS) { if (items[id]) continue;
-    const c = ok.filter((y) => y !== goal && about(y, slot) >= TOPIC).sort((a, b) => about(b, slot) - about(a, slot))[0]; if (!c) continue;
+    const c = ok.filter((y) => y !== goal && !(id === "deadline" && otherDate(y.text)) && about(y, slot) >= TOPIC).sort((a, b) => about(b, slot) - about(a, slot))[0]; if (!c) continue;
     const sure = !lacking && firmness(c) >= SURE && !hedged(c).length && !asked(c) && !old(c) && (id !== "signoff" || (PERSON.test(c.text) && !GROUP.test(c.text)));
     set(id, sure ? "yes" : "maybe", c, sure ? "The client said this plainly." : lacking || UNSETTLED, sure ? [] : circle(c), { model: true }); }
 

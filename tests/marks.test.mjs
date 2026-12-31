@@ -1,5 +1,5 @@
 /* What is circled, what the pencil says, and how replies add up without the AI. Run: node --test tests/marks.test.mjs */
-import test from "node:test"; import assert from "node:assert/strict"; import { build, SAMPLES, useModel } from "../site/js/check.js"; import { read } from "../site/js/model.js"; import { circles, clear, fits, sum, toClient, unclear } from "../site/js/marks.js";
+import test from "node:test"; import assert from "node:assert/strict"; import { analyze, build, SAMPLES, useModel } from "../site/js/check.js"; import { read } from "../site/js/model.js"; import { circles, clear, fits, sum, toClient, unclear } from "../site/js/marks.js";
 useModel(read); const item = (b, id) => b.items.find((x) => x.id === id), run = (t, id) => build(t).runs[0].items[id];
 const HARD = ["Hi! We want a clean website before the festive season. Maybe a blog too. We have some photos already. Budget is around 40k I think. My husband will also want to look at it.",
   "5 or 6 pages. My partner and I both have to like it. We are tempted to add a wishlist. We wait for the kiln to arrive before we launch.", "Need it asap!!! budget tight. some pages, thoda modern look, logo hai", "We\n\nneed a\nsite soon,\nideally in\nMay"];
@@ -17,6 +17,8 @@ test("the note says what is wrong when the circled word does not", () => { const
   assert.equal(unclear(x, t).say, "A placeholder amount. What is the most they can spend?"); assert.equal(unclear({ ...x, kind: "features", vague: [{ start: 12, end: 22 }], reasons: ["a second AI thinks the client may not have settled this"] }, t).say, "Not settled yet. Is this in or out?");
   const m = "Maybe a blog"; assert.equal(unclear({ id: "i2", kind: "features", s: "maybe", start: 0, end: 12, quote: m, vague: [{ start: 0, end: 5 }], reasons: ["an idea for later"] }, m).say, "Is this in or out?");
 });
+test("a less sure reply does not hide the firm answer you already have", () => { const t = "Maybe launch by Friday instead.", x = analyze(t, 1).items.deadline;
+  assert.equal(unclear(x, t, "1 March 2027").say, "You already have “1 March 2027”. Ask if that changed."); });
 test("a clear detail gets a plain note, and a reply says what changed", () => { const x = { id: "pages", s: "yes", val: "5 pages", quote: "5 pages" }, f = { id: "features", s: "yes", val: "A gallery", quote: "Add a gallery" }, seen = new Set();
   assert.equal(clear(x), "Clear. That is the page count."); assert.equal(clear(x, { was: "Around 5" }), "Clear now. It was “Around 5”."); assert.equal(clear(x, { forgot: true }), "Clear now. This was missing.");
   assert.equal(clear(f, { seen }), "Clear. This goes in the brief."); assert.equal(clear(f, { seen }), "Clear. This goes in too."); assert.equal(clear({ id: "excluded", s: "yes", val: "No blog", quote: "No blog" }), "Clear. This stays out.");
@@ -41,3 +43,9 @@ test("answers to our own questions settle them", () => {
   assert.equal(item(build("We want a website for our shop. We do not have photos but the logo and text are ready."), "content").s, "maybe");
 });
 test("every quote in a merged brief is cut from the right text", () => { const b = build(A, ["Please add a gallery. No contact form.", "Shop is a yes. The booking should send an SMS reminder."]); let n = 0; for (const x of b.items) for (const p of [x, ...(x.more || [])]) if (p.quote) { n++; assert.equal(b.texts[p.source ?? x.source].slice(p.start, p.end), p.quote); } assert.ok(n > 4); });
+test("a date for sending photos, a quote or a call is not the launch date", () => { const due = (t) => analyze(t).items.deadline?.s;
+  for (const t of ["I will send all the text and photos by Friday.", "Photos will reach you by 5 March.", "The logo will be ready by 5 March.", "I'll send the photos soon.", "We will send the website text by Friday.", "Can you send me a quote for the website by 5 March?", "Call me tomorrow."]) assert.equal(due(t), undefined, t);
+  for (const t of ["We need the website with photos by 5 March 2027.", "Launch is 5 March and photos will be sent before that.", "It should be ready by 5 March.", "We need you to write the text by 5 March.", "We will give the final photos on 5 March, site opens 20 March."]) assert.equal(due(t), "yes", t);
+  assert.equal(due("The site must be live by Friday."), "maybe");
+  const b = build("We need a site for our shop.", ["It must be live on 1 March 2027.", "I will send the photos by Friday."]); assert.equal(item(b, "deadline").s, "yes"); assert.equal(b.runs[2].items.deadline, undefined);
+});

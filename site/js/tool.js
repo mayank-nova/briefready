@@ -34,10 +34,10 @@ function marked(i) {
 function notes(i) {
   const text = B.texts[i], goal = B.runs[i].items.goal, covers = (x) => goal?.s === "yes" && x !== goal && Math.min(x.end, goal.end) - Math.max(x.start, goal.start) >= (goal.end - goal.start) / 2;
   const found = Object.values(B.runs[i].items), both = found.find((x) => covers(x)), all = found.filter((x) => x !== (both && goal)).filter((x) => x.kind !== "design" || !goal?.vague[0] || goal.vague[0].start !== x.vague[0]?.start), pick = [...all.filter((x) => x.s === "maybe"), ...all.filter((x) => x.s === "yes").sort((a, b) => a.start - b.start)].slice(0, 12);
-  const gaps = i ? after(i - 1).items.filter((x) => x.s === "no").map((x) => x.kind || x.id) : [], seen = new Set();
+  const gaps = i ? after(i - 1).items.filter((x) => x.s === "no").map((x) => x.kind || x.id) : [], seen = new Set(), now = i && !S.ai ? after(i).items : [];
   return pick.map((x) => {
     const good = x.s === "yes", words = circles(x, text)[0] || x, old = B.runs.slice(0, i).map((r) => r.items[x.id]).findLast(Boolean), was = !S.ai && ["features", "extras", "excluded"].includes(x.id) ? x.old || x.more?.find((m) => m.old)?.old : old && old.val !== x.val ? old.val : "";
-    const { echo, say } = good ? { say: clear(x, { was, forgot: gaps.includes(x.kind || x.id), goal: x === both, seen }) } : unclear(x, text);
+    const { echo, say } = good ? { say: clear(x, { was, forgot: gaps.includes(x.kind || x.id), goal: x === both, seen }) } : unclear(x, text, now.find((y) => y.id === x.id && y.s === "yes" && y.source !== i && !["features", "extras", "excluded"].includes(y.id))?.val);
     return `<span class="d-note ${good ? "good" : ""}" data-n="${x.id}" data-auto><span class="near">“${esc((words.text || x.quote).slice(0, 46))}” </span>${echo ? `<span class="echo">${esc(echo)} </span>` : ""}${esc(say)}</span>`;
   }).join("");
 }
