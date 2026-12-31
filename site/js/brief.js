@@ -187,6 +187,8 @@ const VAGUE_IN_SLOT = {
 	done: /\b(?:happy|satisfied)\b/i,
 	content: /\blater\b/i
 };
+/** "Something like stripe.com" answers our question about the look, so it is not a doubt there. */
+const SITE_RE = /(?<![\w@.])[\w-]+\.(?:com|in|io|app|org|net|co|design|dev|studio)\b/i;
 const MONTH_RE = /\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/i;
 /** "10 days" and "Q2" have a number in them, but they are not a date. */
 const NOT_A_DATE = /\b\d+\s*-?\s*(?:hours?|days?|din|weeks?|haft[ae]|months?|mahin[ae])\b|\bq[1-4]\b/gi;
@@ -273,7 +275,8 @@ function guard({ slot, value, message, start, end, context }) {
 	const after = text.slice(end, clauseEnd).split(/\s(?:and|aur)\s/i)[0];
 	const restOfText = clauseText.slice(end);
 	const hedge = (before + quote).match(HEDGE_RE)?.[0] ?? after.match(HEDGE_RE)?.[0] ?? text.slice(end, clauseEnd).match(/\band see$/i)?.[0] ?? restOfText.match(HEDGE_ALONE_AFTER)?.[1] ?? restOfText.match(DOUBT_AFTER_BUT)?.[1] ?? clauseText.slice(0, clauseStart).match(HEDGE_ALONE_BEFORE)?.[1];
-	if (hedge) reasons.push(`unsure word: "${hedge.trim()}"`);
+	const namesASite = slot === "design" && /^something like$/i.test(hedge ?? "") && SITE_RE.test(quote);
+	if (hedge && !namesASite) reasons.push(`unsure word: "${hedge.trim()}"`);
 	const valueSaysNo = NEGATION_RE.test(normalize(value));
 	const clean = (s) => s.replace(NOT_REALLY_NEGATION, "");
 	const negation = clean(before + quote).match(NEGATION_RE)?.[0] ?? clean(after).match(NEGATION_AFTER)?.[0];

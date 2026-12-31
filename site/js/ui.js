@@ -42,13 +42,19 @@ export function leads(desk) {
 function pencil(desk, svg, letter, last) {
   const notes = $$(".d-note", letter), o = desk.getBoundingClientRect(), L = letter.getBoundingClientRect();
   const spots = notes.map((n) => ({ n, rects: $(`[data-w~="${n.dataset.n}"]:is(.ring,.loose,.under)`, letter)?.getClientRects() || $(`[data-w~="${n.dataset.n}"]`, letter)?.getClientRects() || [] })).filter((x) => x.rects.length);
-  spots.forEach((x) => { if (x.n.dataset.auto === undefined) return; const r = x.rects[0], right = r.left + r.width / 2 > L.left + L.width / 2; x.n.classList.toggle("right", right); x.n.classList.toggle("left", !right); });
-  /* Notes about words on one line go half to each side. The outer word comes first, and lines to inner words run lower, so none looks like it points at another word. */
-  spots.sort((a, b) => a.rects[0].top - b.rects[0].top); const rows = []; spots.forEach((x) => { const r = rows.at(-1); r && x.rects[0].top - r[0].rects[0].top < 14 ? r.push(x) : rows.push([x]); });
-  const order = rows.flatMap((r) => { if (r.length < 2 || r.some((x) => x.n.dataset.auto === undefined)) return r; r.sort((a, b) => a.rects[0].left - b.rects[0].left); const half = Math.ceil(r.length / 2);
-    r.forEach((x, i) => { x.n.classList.toggle("left", i < half); x.n.classList.toggle("right", i >= half); x.dip = 8 * (i < half ? i : r.length - 1 - i); }); return [...r.slice(0, half), ...r.slice(half).reverse()]; });
-  order.forEach(({ n, rects, dip = 0 }) => {
-    const right = n.classList.contains("right"), side = right ? "right" : "left", w = rects[right ? 0 : rects.length - 1];
+  /* Where a line can reach a mark from one side, and how many other marks it passes on the way. */
+  const every = $$(".letter-text :is(.ring,.loose,.under)", letter).flatMap((m) => [...m.getClientRects()]), reach = (x, right) => [...x.rects].map((r) => ({ right, w: r, gap: Math.round((right ? L.right - r.right : r.left - L.left) / 10), pass: every.filter((q) => Math.abs(q.bottom - r.bottom) < 14 && q.width > 9 && (right ? q.left >= r.right - 4 : q.right <= r.left + 4)).length })).sort((a, b) => a.pass - b.pass || a.gap - b.gap)[0];
+  const used = { left: 0, right: 0 }; spots.sort((a, b) => a.rects[0].top - b.rects[0].top);
+  spots.forEach((x) => {
+    if (x.n.dataset.auto === undefined) { const right = x.n.classList.contains("right"); Object.assign(x, { w: x.rects[right ? 0 : x.rects.length - 1], pass: 0, y: x.rects[0].top }); return; }
+    /* The side with the clearest way wins, then the nearer one, then the emptier one. */
+    const l = reach(x, false), r = reach(x, true), best = l.pass !== r.pass ? (l.pass < r.pass ? l : r) : Math.abs(l.gap - r.gap) > 6 ? (l.gap < r.gap ? l : r) : used.left <= used.right ? l : r;
+    Object.assign(x, best, { y: best.w.bottom }); used[best.right ? "right" : "left"]++; x.n.classList.toggle("right", best.right); x.n.classList.toggle("left", !best.right);
+  });
+  /* On one line the outer word comes first, and lines to inner words run lower, so none looks like it points at another word. */
+  spots.sort((a, b) => (Math.abs(a.y - b.y) < 14 ? a.pass - b.pass || a.y - b.y : a.y - b.y));
+  spots.forEach(({ n, w, pass }) => {
+    const right = n.classList.contains("right"), side = right ? "right" : "left", dip = 8 * Math.min(pass, 2);
     const y = Math.max(w.bottom - o.top - n.offsetHeight / 2, last[side] + 22); last[side] = y + n.offsetHeight; n.style.top = y - (L.top - o.top) + "px";
     const r = n.getBoundingClientRect(), x1 = (right ? r.left - 10 : r.right + 10) - o.left, y1 = r.top + r.height / 2 - o.top, edge = (right ? L.right : L.left) - o.left, x2 = (right ? w.right + 6 : w.left - 6) - o.left, y2 = w.bottom - o.top + 1;
     svg.insertAdjacentHTML("beforeend", `<path pathLength="1" class="${n.classList.contains("good") ? "good" : ""}" d="M${x1} ${y1}C${edge} ${y1} ${edge + (right ? 14 : -14)} ${y2 + 3 + dip} ${edge + (right ? -26 : 26)} ${y2 + 2 + dip}${dip ? `L${x2 + (right ? 16 : -16)} ${y2 + 2 + dip}Q${x2 + (right ? 4 : -4)} ${y2 + 2 + dip} ${x2} ${y2 - 4}` : `S${(x2 + edge) / 2} ${y2 + 3} ${x2} ${y2 - 4}`}"/>`);

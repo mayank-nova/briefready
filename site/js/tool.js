@@ -1,7 +1,7 @@
 /* The checker page. One state object is drawn as three views: Message, Brief and Questions.
    S.ai holds the backend's briefs when AI read the text. Without it the built-in rules and our own small model do the whole check. */
-import * as M from "./motion.js"; import { build, mask, FIELD_IDS, SAMPLES, MAX, TBC, WORD, ASK, useModel } from "./check.js"; import { read as ownModel } from "./model.js"; import { carry, foundAny, readAI, show as fromAI, toRules } from "./reader.js";
-import { $, $$, esc, st, RING, CROSS, counts, rollCounts, questionList, watchLeads, press, settle, read, write } from "./ui.js"; useModel(ownModel);
+import * as M from "./motion.js"; import { build, mask, SAMPLES, MAX, TBC, WORD, ASK, useModel } from "./check.js"; import { read as ownModel } from "./model.js"; import { carry, foundAny, readAI, show as fromAI, toRules } from "./reader.js";
+import { called, circles, clear, fits, sum, toClient, unclear } from "./marks.js"; import { $, $$, esc, st, RING, CROSS, counts, rollCounts, questionList, watchLeads, press, settle, read, write } from "./ui.js"; useModel(ownModel);
 
 const NOW = "br-now", SAVED = "br-saved", AI = "br-ai", VIEWS = ["message", "brief", "questions"];
 const blank = () => ({ id: Date.now().toString(36), msg: "", replies: [], edits: {}, title: "", ticks: [], sample: "", ai: null });
@@ -20,54 +20,46 @@ const after = (n) => (S.ai ? fromAI(S.ai.slice(0, n + 1), [S.msg, ...S.replies.s
 const useAI = () => $("#ai").getAttribute("aria-checked") === "true";
 
 /* ---------- Marked-up text ---------- */
-const NOTE = {
-  goal: (x) => (x.vague[0] ? `What does “${x.vague[0].text.toLowerCase()}” look like? Ask for examples.` : "What is it for?"), deadline: () => "Which date exactly?", features: () => "Is this in or out?", extras: () => "Is this in or out?",
-  content: (x) => (x.lack?.length ? `Who supplies the ${x.lack.join(" and ")}?` : "Who supplies this?"), pages: () => "How many exactly?", budget: () => "What is the most they can spend?", revisions: () => "How many rounds?", signoff: () => "Who makes the final call?", design: () => "Which sites do they like?", done: () => "What must be ready?"
-};
 function marked(i) {
   const text = B.texts[i], items = Object.values(B.runs[i].items), cuts = [];
   B.runs[i].warnings.forEach((w) => cuts.push({ start: w.start, end: w.end, k: "warned", p: 3 }));
-  items.forEach((x) => { x.vague.forEach((v) => cuts.push({ start: v.start, end: v.end, k: v.end - v.start < 19 ? "ring" : "loose", id: x.id, p: 2 })); [x, ...(x.more || [])].forEach((c) => cuts.push({ start: c.start, end: c.end, k: x.s === "yes" ? "under" : "", id: x.id, p: x.s === "yes" ? 1 : 0 })); });
+  items.forEach((x) => { circles(x, text).forEach((v) => { const on = cuts.find((c) => c.p === 2 && c.start < v.end && v.start < c.end) || v; cuts.push({ start: on.start, end: on.end, k: fits(on) ? "ring" : "loose", id: x.id, p: 2 }); }); [x, ...(x.more || [])].forEach((c) => cuts.push({ start: c.start, end: c.end, k: x.s === "yes" ? "under" : "", id: x.id, p: x.s === "yes" ? 1 : 0 })); });
   const at = [...new Set([0, text.length, ...cuts.flatMap((c) => [c.start, c.end])])].sort((a, b) => a - b);
   return at.slice(0, -1).map((a, n) => {
     const b = at[n + 1], over = cuts.filter((c) => c.start <= a && c.end >= b).sort((x, y) => y.p - x.p), t = esc(text.slice(a, b)); if (!over.length) return t;
     const ids = [...new Set(over.map((c) => c.id).filter(Boolean))].join(" "); return `<span class="${over[0].k}" data-w="${ids}" data-at="${a}">${t}${over[0].k === "ring" ? RING : ""}</span>`;
   }).join("");
 }
-/* What is wrong with an unclear detail. A circled word like "maybe" speaks for itself, so only the AI's own reason is spelled out. */
-function issue(x) {
-  if (x.against) return `This clashes with “${short(x.against)}”.`;
-  const r = x.reasons?.find((t) => !/^(unsure|vague) word: /.test(t)); return r && r.length < 80 ? r[0].toUpperCase() + r.slice(1).replace(/[.!?]*$/, ".") : "";
-}
-const short = (t, n = 34) => (t.length > n ? t.slice(0, n).trimEnd() + "…" : t);
-function noteText(x, i, goal) {
-  if (x.isGoal) return "The goal is clear. What should people do on the site?";
-  if (x.s === "maybe") return [issue(x), x.against ? "Which one is right?" : NOTE[x.kind || x.id](x)].filter(Boolean).join(" ");
-  const was = B.runs.slice(0, i).map((r) => r.items[x.id]).findLast(Boolean);
-  if (was && was.val !== x.val) return `Clear now. It was “${short(was.val)}”.`;
-  return `Clear. ${goal ? `Goal and ${x.name.toLowerCase()}` : x.name} confirmed.`;
-}
+/* One pencilled note for every mark: the open ones first, then what is clear. */
 function notes(i) {
-  const goal = B.runs[i].items.goal, covers = (x) => goal?.s === "yes" && x !== goal && Math.min(x.end, goal.end) - Math.max(x.start, goal.start) >= (goal.end - goal.start) / 2;
-  const seen = Object.values(B.runs[i].items), both = seen.find((x) => covers(x)), all = seen.filter((x) => x !== (both && goal)).filter((x) => x.kind !== "design" || !goal?.vague[0] || goal.vague[0].start !== x.vague[0]?.start), pick = [...all.filter((x) => x.s === "maybe"), ...all.filter((x) => x.s === "yes")].slice(0, 7);
-  return pick.map((x) => { const words = x.s === "maybe" && x.vague[0] ? x.vague[0] : x; return `<span class="d-note ${x.s === "yes" ? "good" : ""}" data-n="${x.id}" data-auto><span class="near">“${esc((words.text || x.quote).slice(0, 46))}” </span>${esc(noteText(x, i, x === both))}</span>`; }).join("");
+  const text = B.texts[i], goal = B.runs[i].items.goal, covers = (x) => goal?.s === "yes" && x !== goal && Math.min(x.end, goal.end) - Math.max(x.start, goal.start) >= (goal.end - goal.start) / 2;
+  const found = Object.values(B.runs[i].items), both = found.find((x) => covers(x)), all = found.filter((x) => x !== (both && goal)).filter((x) => x.kind !== "design" || !goal?.vague[0] || goal.vague[0].start !== x.vague[0]?.start), pick = [...all.filter((x) => x.s === "maybe"), ...all.filter((x) => x.s === "yes").sort((a, b) => a.start - b.start)].slice(0, 12);
+  const gaps = i ? after(i - 1).items.filter((x) => x.s === "no").map((x) => x.kind || x.id) : [], seen = new Set();
+  return pick.map((x) => {
+    const good = x.s === "yes", words = circles(x, text)[0] || x, old = B.runs.slice(0, i).map((r) => r.items[x.id]).findLast(Boolean), was = !S.ai && ["features", "extras", "excluded"].includes(x.id) ? x.old || x.more?.find((m) => m.old)?.old : old && old.val !== x.val ? old.val : "";
+    const { echo, say } = good ? { say: clear(x, { was, forgot: gaps.includes(x.kind || x.id), goal: x === both, seen }) } : unclear(x, text);
+    return `<span class="d-note ${good ? "good" : ""}" data-n="${x.id}" data-auto><span class="near">“${esc((words.text || x.quote).slice(0, 46))}” </span>${echo ? `<span class="echo">${esc(echo)} </span>` : ""}${esc(say)}</span>`;
+  }).join("");
+}
+/* The three lines at the bottom of each paper. Their labels carry the same marks as the text. */
+function verdict(n) {
+  const said = n ? after(n).items : (S.ai ? fromAI(S.ai.slice(0, 1), [S.msg], {}) : build(S.msg, [], {})).items, { yes, maybe, no } = sum(said), row = (c, label, l) => (l.length ? `<p class="d-forgot ${c}"><b>${label}</b> ${l.join(", ")}.</p>` : "");
+  return `<div class="d-sum">${row("good", `<span class="under">${n ? "Clear so far" : "Clear"}</span>:`, yes)}${row("", `<span class="ring">${n ? "Still unclear" : "Unclear"}${RING}</span>:`, maybe)}${no.length ? row("", n ? "Still missing:" : "They forgot to say:", no) : `<p class="d-forgot good"><b>Nothing is missing${n ? " now" : ""}.</b></p>`}</div>`;
 }
 
 /* ---------- Draw ---------- */
 const lines = watchLeads($("#desk"));
 function drawMessage() {
   $("#paste").hidden = !!S; if (S) editingMsg = false; $("#keepMsg").hidden = true; $("#letterBox").hidden = $("#below").hidden = !S; if (!S) { $("#letter").innerHTML = ""; return; }
-  const warn = B.runs[0].warnings.length, miss = B.forgot || FIELD_IDS.filter((id) => !B.runs[0].items[id]).map((id) => B.items.find((x) => x.id === id).name.toLowerCase());
-  $("#letter").innerHTML = `<p class="readby">${S.ai ? "Read by AI. Every quote is checked against the message." : "Checked in your browser by our own small model and rules."}</p><div class="letter-text raw" data-src="0">${marked(0)}</div><div class="notes">${notes(0)}</div>${warn ? `<p class="warnbox">The crossed-out line gives orders to a computer, so it is not in your brief. Ask your client about it.</p>` : ""}${miss.length ? `<p class="d-forgot"><b>They forgot to say:</b> ${miss.join(", ")}.</p>` : ""}<div class="acts"><button type="button" class="btn plain" data-new><span class="lab">New message</span></button><button type="button" class="link" data-edit-msg>Edit the message</button></div>`;
+  const warn = B.runs[0].warnings.length;
+  $("#letter").innerHTML = `<p class="readby">${S.ai ? "Read by AI. Every quote is checked against the message." : "Checked in your browser by our own small model and rules."}</p><div class="letter-text raw" data-src="0">${marked(0)}</div><div class="notes">${notes(0)}</div>${warn ? `<p class="warnbox">The crossed-out line gives orders to a computer, so it is not in your brief. Ask your client about it.</p>` : ""}${verdict(0)}<div class="acts"><button type="button" class="btn plain" data-new><span class="lab">New message</span></button><button type="button" class="link" data-edit-msg>Edit the message</button></div>`;
   const s = SAMPLES.find((x) => x.id === S.sample);
-  $("#below").innerHTML = S.replies.map((_, i) => `<article class="reply onpaper"><div class="slip-top"><h3>${S.replies.length > 1 ? `Reply ${i + 1}` : "The client’s reply"}</h3><button type="button" class="x" data-drop="${i}" aria-label="Remove reply ${i + 1}">${CROSS}</button></div><div class="letter-text raw" data-src="${i + 1}">${marked(i + 1)}</div><div class="notes">${notes(i + 1)}</div>${still(i + 1)}</article>`).join("")
+  $("#below").innerHTML = S.replies.map((_, i) => `<article class="reply onpaper"><div class="slip-top"><h3>${S.replies.length > 1 ? `Reply ${i + 1}` : "The client’s reply"}</h3><button type="button" class="x" data-drop="${i}" aria-label="Remove reply ${i + 1}">${CROSS}</button></div><div class="letter-text raw" data-src="${i + 1}">${marked(i + 1)}</div><div class="notes">${notes(i + 1)}</div>${verdict(i + 1)}</article>`).join("")
     + `<section class="reply onpaper next" id="next" aria-labelledby="nexth"></section>`
     + `<form class="reply onpaper" id="reply" novalidate><h2><label for="rep">${S.replies.length ? "Another reply?" : "Did the client reply?"}</label></h2><textarea id="rep" spellcheck="false" aria-describedby="repErr" placeholder="Paste the reply here"></textarea><p class="err" id="repErr" role="alert" hidden></p><div class="acts"><button type="submit" class="btn prog"><span class="fill"></span><span class="lab">Add the reply</span></button>${s && !S.replies.length ? '<button type="button" class="link" data-sample-reply>Use a sample reply</button>' : ""}<button type="button" class="link" data-new>Start a new message</button></div></form>`;
   drawNext(); lines();
 }
-const spell = (l) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} and ${l.at(-1)}` : l[0]), names = (l) => [...new Set(l.map((x) => x.name.toLowerCase()))];
-/* Pencilled under each reply: what nobody had mentioned by then */
-function still(n) { const l = names(after(n).items.filter((x) => x.s === "no")); return `<p class="d-forgot ${l.length ? "" : "good"}">${l.length ? `<b>Still missing:</b> ${l.join(", ")}.` : "<b>Nothing is missing now.</b>"}</p>`; }
+const spell = (l) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} and ${l.at(-1)}` : l[0]), names = (l) => [...new Set(l.map(called))];
 /* What the newest reply did to the brief */
 function moved() {
   if (!S.replies.length) return []; const old = after(S.replies.length - 1).items, about = (x) => x.kind || x.id;
@@ -79,7 +71,7 @@ function drawNext() {
   const box = $("#next"); if (!box) return;
   const qs = list.now(), open = B.items.filter((x) => x.s !== "yes"), no = open.filter((x) => x.s === "no").length, some = open.length - no, n = qs.length, count = `${n} ${n === 1 ? "question" : "questions"}`, replied = S.replies.length > 0;
   const did = moved(), stuck = names(open), clear = names(did.filter((x) => x.s === "yes")).filter((x) => !stuck.includes(x)), used = new Set();
-  const asks = (x) => { const q = qs.find((y) => !used.has(y.id) && answers(y, x) && y.id !== "commercial"); if (q) { used.add(q.id); return q.q; } return x.s === "no" ? ASK[x.kind || x.id] : `You said “${(x.quote || x.val).replace(/[.!?]+$/, "")}”. ${NOTE[x.kind || x.id](x)}`; };
+  const asks = (x) => { const q = qs.find((y) => !used.has(y.id) && answers(y, x) && y.id !== "commercial"); if (q) { used.add(q.id); return q.q; } return x.s === "no" ? ASK[x.kind || x.id] : `You said “${(x.quote || x.val).replace(/[.!?]+$/, "")}”. ${toClient(x)}`; };
   const rows = replied ? open.map((x) => `<li><b>${x.name}</b>${st(x.s)}<span>${esc(asks(x))}</span></li>`).join("") : "", left = open.some((x) => !qs.some((q) => answers(q, x)));
   box.innerHTML = `<h2 id="nexth" tabindex="-1">${!open.length ? "Everything is clear." : !replied ? "Next, ask your client." : [no && `${no} still missing`, some && `${some} ${no ? "" : "still "}unclear`].filter(Boolean).join(", ") + "."}</h2>
     <p>${replied ? (clear.length ? `The last reply cleared up ${esc(spell(clear))}. ` : "The last reply did not clear up anything. ") + (open.length ? "Ask your client for these:" : "You can price this now.") : open.length ? `${n ? `${count} ${n === 1 ? "is" : "are"} ready for what is unclear or missing. ` : ""}When your client answers, paste the reply below.` : "You can price this now."}</p>
@@ -91,7 +83,7 @@ function row(x) {
   const was = x.was && !x.mine, can = x.source !== undefined && x.quote && !x.mine;
   return `<li class="item" data-id="${x.id}"><h3>${x.name}</h3><div>${editing === x.id
     ? `<form novalidate><input aria-label="${x.name}" maxlength="300" value="${x.val === TBC ? "" : esc(x.val)}" placeholder="Type what the client agreed"><button type="submit" class="btn"><span class="lab">Save</span></button><button type="button" class="btn plain" data-act="cancel"><span class="lab">Cancel</span></button><p class="err" role="alert" hidden></p></form>`
-    : `<p class="val">${esc(x.val)}</p>`}${was ? `<p>Changed by ${where(x.source)}. It was <s>${esc(x.was.val)}</s></p>` : ""}${can ? `<p class="said hang">“${esc(x.quote)}”</p>` : ""}<p class="why">${esc(x.why)}${x.note ? " " + esc(x.note) : ""}</p>
+    : `<p class="val">${esc(x.val)}</p>`}${was ? `<p>Changed by ${where(x.by ?? x.source)}. It was <s>${esc(x.was.val)}</s></p>` : ""}${can ? [x, ...(x.more || [])].map((p) => `<p class="said hang">“${esc(p.quote)}”</p>`).join("") : ""}<p class="why">${esc(x.why)}${x.note ? " " + esc(x.note) : ""}</p>
     <div class="tools">${editing === x.id ? "" : `<button type="button" class="link" data-act="edit">Edit<span class="sr"> ${x.name}</span></button>`}${x.mine ? '<button type="button" class="link" data-act="undo">Undo my edit</button>' : ""}${was ? '<button type="button" class="link" data-act="first">Use the earlier answer</button>' : ""}${x.swapped ? '<button type="button" class="link" data-act="undo">Use the reply</button>' : ""}${x.clash && !x.mine ? '<button type="button" class="link" data-act="keep">Keep the first</button>' : ""}${x.clash ? '<button type="button" class="link" data-act="take">Use the newer answer</button>' : ""}${can ? `<button type="button" class="link" data-act="show">Show in ${where(x.source)}</button>` : ""}</div></div>${st(x.s)}</li>`;
 }
 function drawItems() {
@@ -112,7 +104,7 @@ const list = questionList($("#pad"), store, () => (B ? B.questions : []), () => 
 function links() { const t = out(list ? list.text() : ""); $("#viaMail").href = `mailto:?subject=${encodeURIComponent("Questions about your project")}&body=${encodeURIComponent(t)}`; $("#viaWa").href = "https://wa.me/?text=" + encodeURIComponent(t); }
 function heads() {
   const n = list ? list.now().length : 0, c = B?.counts;
-  const [h, p] = !S ? ["Check a client’s message.", useAI() ? "Paste it below. AI reads it, then every quote is checked." : "Paste it below. The text stays in your browser."] : view === "brief" ? ["The brief so far.", "Edit any line. Your wording always wins."] : view === "questions" ? [`${n} ${n === 1 ? "question" : "questions"} to send.`, "“Ask first” marks the answers you need before you price it."] : [`${c.yes} of ${c.yes + c.maybe + c.no} details are clear.`, "The circled words need an answer from your client."];
+  const [h, p] = !S ? ["Check a client’s message.", useAI() ? "Paste it below. AI reads it, then every quote is checked." : "Paste it below. The text stays in your browser."] : view === "brief" ? ["The brief so far.", "Edit any line. Your wording always wins."] : view === "questions" ? [`${n} ${n === 1 ? "question" : "questions"} to send.`, "“Ask first” marks the answers you need before you price it."] : [`${c.yes} of ${c.yes + c.maybe + c.no} details are clear.`, c.maybe ? "The circled words need an answer from your client." : c.no ? "Nothing is unclear. Ask your client for what is missing." : "Nothing is left to ask. You can price this now."];
   $("#toolh").textContent = h; $("#tooll").textContent = p; document.title = (S ? { message: "Message", brief: "Brief", questions: "Questions" }[view] + ": " + name() : "Check a client message") + " | BriefReady";
 }
 function draw() { if (S) { drawBrief(); list.draw(); links(); } drawMessage(); show(view); keep(); }

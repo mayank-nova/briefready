@@ -1,6 +1,6 @@
 /* Joins the page to the backend in /backend. It sends the text, then turns the backend's brief into the shape this page draws.
    history = one backend brief per text: [after the message, after reply 1, ...]. A person's edits are laid on top and never sent. */
-import { addMessage, editItem, SINGLE_SLOTS } from "./brief.js"; import { analyze, ask, ASK, build, TBC, WORD } from "./check.js";
+import { addMessage, editItem, SINGLE_SLOTS } from "./brief.js"; import { analyze, answer, ask, ASK, build, hedgeIn, styleIn, TBC, uncovered, WORD } from "./check.js";
 
 const SLOT = { features: ["features", "Features"], pages: ["pages", "Pages"], deadline: ["deadline", "Deadline"], budget: ["budget", "Budget"], content: ["content", "Content"], approver: ["signoff", "Sign-off"], done: ["done", "What counts as finished"], design: ["design", "Design"] };
 const STATUS = { confirmed: "yes", unclear: "maybe", missing: "no" };
@@ -34,6 +34,9 @@ function readHere(last, text) {
     const old = turned || (slot === "features" ? open.find(about) : status === "confirmed" && !SINGLE_SLOTS.includes(slot) && open.length === 1 ? open[0] : null);
     return { slot, value: x.more ? c.quote.replace(/[.!]+$/, "") : x.val, quote: c.quote, status, note: status === "unclear" ? x.why.replace(/[.]$/, "") : null, relatesTo: old?.id ?? null, relation: !old ? "none" : out || slot !== "features" || REFUSAL.test(old.value) ? "changes" : "same" };
   }));
+  /* The logo in the message and the text in a reply add up, and "Shop is a yes" settles the shop. */
+  const had = last.items.find((i) => i.slot === "content" && i.source); for (const f of facts) if (had && f.slot === "content" && f.status === "unclear" && !hedgeIn(f.quote) && !uncovered(had.source.quote, ...facts.filter((x) => x.slot === "content").map((x) => x.quote)).length) Object.assign(f, { status: "confirmed", note: null, ...(had.status === "unclear" && { relatesTo: had.id, relation: "changes" }) });
+  for (const i of last.items) if (i.slot === "features" && i.status === "unclear" && i.value && !facts.some((f) => f.relatesTo === i.id)) { const a = answer(`${i.value} ${i.source?.quote || ""}`, text); if (a && !facts.some((f) => f.slot === "features" && f.quote.includes(a.quote))) facts.push({ slot: "features", value: a.yes ? i.value : a.quote.replace(/[.!]+$/, ""), quote: a.quote, status: "confirmed", note: null, relatesTo: i.id, relation: a.yes ? "same" : "changes" }); }
   const next = addMessage(last, text, facts), id = next.messages.at(-1).id;
   return { ...next, here: true, items: next.items.map((i) => (i.source?.messageId === id && i.aiStatus === "confirmed" ? { ...i, aiStatus: i.status } : i)) };
 }
@@ -112,7 +115,9 @@ const isGoal = (x, goal) => x.kind === "features" && x.s === "maybe" && goal?.s 
 
 /* The backend has no place for the goal or for rounds of changes, so those two lines still come from the built-in rules. */
 export function show(history, texts, edits) {
-  const base = history.at(-1), { brief, mine } = withEdits(base, edits), rules = build(texts[0], texts.slice(1), edits), rule = (id) => rules.items.find((x) => x.id === id);
+  const base = history.at(-1), { brief, mine } = withEdits(base, edits), rules = build(texts[0], texts.slice(1), edits), rule = (id) => rules.items.find((x) => x.id === id), look = brief.items.find((i) => i.slot === "design");
+  /* "Modern" is settled once the look is. */
+  if (rule("goal").s === "maybe" && look?.status === "confirmed" && rule("goal").vague.length && rule("goal").vague.every((v) => styleIn(v.text))) Object.assign(rule("goal"), { s: "yes", vague: [], why: "They showed what they mean in a reply." });
   const items = brief.items.map((item) => {
     const m = mine[item.id];
     if (m) return { ...line(m.item, texts, history), id: m.key, val: item.value, s: "yes", mine: true, vague: [], latest: m.now, why: "You filled this in.", ...(m.now !== null && m.now !== m.saw && { note: `The client’s latest answer is “${m.now}”.`, clash: m.now }) };

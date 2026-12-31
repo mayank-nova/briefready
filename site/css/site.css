@@ -80,13 +80,13 @@ main:focus,section:focus{outline:none;box-shadow:none}
 .d-desk{position:relative;padding:0 20px clamp(60px,8vw,120px)}
 .d-letter{position:relative;width:min(660px,100%);margin-inline:auto;padding:clamp(30px,5vw,62px) clamp(24px,4.4vw,58px) clamp(26px,3.6vw,46px);border-radius:4px;box-shadow:0 34px 60px -30px color-mix(in oklab,var(--shade) 70%,transparent),0 3px 8px color-mix(in oklab,var(--shade) 20%,transparent)}
 .letter-text{font-family:var(--read);font-size:clamp(1.36rem,2.1vw,1.72rem);line-height:1.92;overflow-wrap:anywhere}
-.ring{position:relative;white-space:nowrap;margin-inline:.1em}
+.ring{position:relative;white-space:nowrap;margin-inline:.17em}
 .ring svg,.stroke svg{position:absolute;overflow:visible;pointer-events:none;fill:none;stroke:var(--note);stroke-width:2.4;stroke-linecap:round}
-.ring svg{left:-.28em;top:-.12em;width:calc(100% + .56em);height:calc(100% + .22em)}
+.ring svg{left:calc(-3% - .28em);top:-.12em;width:calc(106% + .56em);height:calc(100% + .22em)}
 .under{text-decoration:underline;text-decoration-color:var(--note-yes);text-decoration-thickness:.11em;text-underline-offset:.26em}
 .raw{white-space:pre-wrap}
 .loose{text-decoration:underline wavy;text-decoration-color:var(--note);text-decoration-thickness:.07em;text-underline-offset:.24em}
-.wide .near{display:none}
+.wide .near,.d-desk:not(.wide) .echo{display:none}
 .d-desk:has(.handoff:is(.load,.go)) .d-leads{visibility:hidden}
 .warned{text-decoration:line-through;text-decoration-color:var(--note);text-decoration-thickness:.09em;color:var(--ink2)}
 .flash{animation:flash 1.8s var(--out)}
@@ -262,7 +262,8 @@ main:focus,section:focus{outline:none;box-shadow:none}
 .reply:nth-of-type(even){rotate:.6deg}
 .reply h2,.reply h3{font-size:1.4rem;letter-spacing:-.01em;margin-bottom:10px}
 .reply textarea{min-height:110px}
-.reply .letter-text{font-size:1.25rem;line-height:1.85}
+/* A checked reply looks like the first message, so the marks and notes read the same way. */
+article.reply:nth-of-type(n){rotate:none;border-radius:4px;padding:clamp(26px,4vw,46px) clamp(24px,4.4vw,58px) clamp(24px,3.4vw,40px)}
 .slip-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .slip-top .x{margin:-8px -10px 0 0}
 .warnbox{background:var(--paper2);border-radius:10px;padding:14px 18px;margin-top:20px;font-weight:540}
@@ -370,7 +371,10 @@ main:focus,section:focus{outline:none;box-shadow:none}
 .d-forgot.good{color:var(--pencil-yes)}
 
 /* The next step after each message or reply */
-.reply .d-forgot{margin-top:18px}
+.d-sum{margin-top:26px;display:grid;gap:4px}
+.d-sum .d-forgot{margin:0}
+.d-sum b{font-weight:760}
+.d-sum .ring{margin-inline:.36em .3em}
 .next{rotate:none}
 .next h2{font-size:clamp(1.6rem,3vw,2.1rem);letter-spacing:-.03em}
 .todo{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:18px}

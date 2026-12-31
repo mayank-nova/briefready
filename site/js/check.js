@@ -23,6 +23,8 @@ const rx = (s, f = "i") => new RegExp(s, f);
 const HEDGE = rx("\\b(maybe|perhaps|possibly|probably|might|ideally|hopefully|not sure|unsure|tentative(?:ly)?|thinking (?:of|about)|if possible|if we can|if (?:the |our )?(?:budget|time|money)[^.!?\\n]*?(?:allows?|stretches|permits)|if (?:we|you|i|there)(?:'s|’s| is|'ve|’ve)?[^.!?,\\n]{0,24}\\b(?:time|budget|money)|could(?! you)|would be nice|nice to have|or so|flexible|tbd|tbc|undecided)\\b", "gi");
 const ABOUT = rx("\\b(around|about|roughly|approx(?:imately)?\\.?|circa|or so|ish|ballpark)(?=\\W|$)|~", "gi");
 const STYLE = rx("\\b(modern|sleek|clean|nice|simple|professional|premium|stylish|cool|fresh|minimal(?:ist)?|elegant|beautiful|amazing|good[- ]looking|user[- ]friendly|high[- ]quality)\\b", "gi");
+/* The first doubtful word, or word about looks, in a text. match() starts from the beginning, also with the g flag. */
+export const hedgeIn = (t) => t.match(HEDGE)?.[0], styleIn = (t) => t.match(STYLE)?.[0];
 const HURRY = rx("\\b(quickly|quick|asap|as soon as possible|soon|fast|urgent(?:ly)?|right away|immediately)\\b", "gi");
 const ORDER = rx("\\b(ignore|disregard|forget)\\b[^.!?\\n]*\\b(previous|prior|above|earlier|rules?|instructions?|prompt)\\b|\\byou are now\\b|\\bsystem prompt\\b|\\bmark (?:everything|all|it) (?:as )?confirmed\\b", "i");
 const NEVER = rx("\\b(no need for|don'?t (?:need|want)|do not (?:need|want)|without|skip|not|no|leave out|exclude)\\b", "i");
@@ -31,8 +33,13 @@ const PROJECT = rx("\\b(web ?sites?|web ?page|landing page|site|web ?shop|online
 const WANT = rx("\\b(need|want|looking for|would like|build|create|design|redesign|make|develop|set up|revamp|launch)\\b", "i");
 const FEATURE = rx("\\b(book(?:ing)?s?|appointments?|reservations?|checkout|payments?|pay online|stripe|paypal|razorpay|cart|contact form|forms?|log ?in|sign ?up|accounts?|search|maps?|gallery|newsletter|live chat|chat|whatsapp|cms|crm|hubspot|integrations?|multi-?lingual|languages|analytics|seo|(?:instagram|meta|facebook|google) ads|ads|delivery|pick-?up|online orders?|orders?|reviews|testimonials|calendar|filters?|uploads?|notifications?|wholesale|blog|wordpress|webflow|shopify|wix|menu)\\b", "i");
 const ASSET = { logo: rx("\\blogos?\\b", "i"), text: rx("\\b(copy(?:writing)?|wording|written content|(?:the|our|all|your|website) (?:text|content|words))\\b|\\btext\\b(?! (?:me|us|you|message))", "i"), photos: rx("\\b(photos?|images?|pictures|photography)\\b", "i") };
+/* "We do not have photos" names the photos, but nobody supplies them yet. */
+export const lacks = (t, asset) => { const m = find(asset, t); return !!m && /\b(?:no|not|don['’]?t|without|need|missing)\b[^.!?\n]{0,18}$/i.test(t.slice(0, m.index)); };
+export const uncovered = (...quotes) => Object.keys(ASSET).filter((k) => !quotes.some((q) => ASSET[k].test(q) && !lacks(q, ASSET[k])));
+/* Sites the client likes: "something like stripe.com", or just a few addresses. Their own address is not one of them. */
+const LIKED = (t) => !/@|\b(?:our|my|current|existing|domain|hosted|bought|integrat\w+|sync|connect)\b/i.test(t) && (/(?<![\w@.])[\w-]+\.(?:com|in|io|app|org|net|co|design|dev|studio)\b/i.test(t) || /^\W*(?:yes,? |maybe )?(?:something |sites? |websites? )?(?:like|similar to) (?:the )?[A-Z]\w+/.test(t)) && t.split(/\s+/).length < 13;
 const EXACT = rx(`\\b(?:\\d{1,2}(?:st|nd|rd|th)?(?: of)? (?:${MONTH})(?:,? \\d{4})?|(?:${MONTH})\\.? \\d{1,2}(?:st|nd|rd|th)?(?:,? \\d{4})?|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}[/.]\\d{1,2}[/.]\\d{2,4})\\b`, "i");
-const LOOSE = rx(`\\b(next|this|end of(?: the| this| next)?|early|mid|late)[ -](week|month|year|quarter|spring|summer|autumn|fall|winter|${MONTH})\\b|\\b(?:in|within) (?:${N}|a few|a couple of) (?:days?|weeks?|months?)\\b|\\b(?:before|by|in|until|around) (?:${MONTH}|easter|christmas|diwali|new year|eid|holi|black friday|the holidays|summer|spring|autumn|winter)\\b|\\b(?:tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b`, "i");
+const LOOSE = rx(`\\b(next|this|end of(?: the| this| next)?|early|mid|late)[ -](week|month|year|quarter|spring|summer|autumn|fall|winter|${MONTH})\\b|\\b(?:in|within) (?:${N}|a few|a couple of) (?:days?|weeks?|months?)\\b|\\b(?:before|by|in|until|around) (?:${MONTH}|easter|christmas|diwali|new year|eid|holi|black friday|the holidays|summer|spring|autumn|winter)\\b|\\b(?:festive|holiday|wedding|summer|winter) season\\b|\\b(?:tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b`, "i");
 const DUE = rx("\\b(deadline|due|launch(?:es|ing)?|go(?:es)? live|be live|live (?:by|before|on|in)|deliver(?:ed)? by|ready by|opens?|opening)\\b", "i");
 const COUNT = rx(`\\b(${N})(?:\\s*(?:-|–|to|or)\\s*(${N}))?[ -](?:new |main |key |web ?)?(pages?|screens?|sections?|products?|items?|templates?|posts?|videos?)\\b`, "i");
 const SOMEPAGES = rx("\\b(a few|several|some|a couple of|many|lots of|multiple) (?:pages|screens|sections|products|items|templates|posts|videos)\\b", "i");
@@ -135,8 +142,9 @@ export function analyze(raw, source = 0) {
   else if (rush) { const v = marks(rush, HURRY); set("deadline", "maybe", rush, `${quoteList(v)} is not a date.`, v, { val: v[0].text[0].toUpperCase() + v[0].text.slice(1) }); }
 
   /* Features: clear asks, maybes and things ruled out are kept apart */
-  const feats = ok.filter((c) => FEATURE.test(c.text.replace(/\S+@\S+/g, "")) && c !== goal && !old(c) && !(MONEY.test(c.text) && !/\b(checkout|payments?)\b/i.test(c.text)) && !(ASSET.logo.test(c.text) && !/\b(book|form|checkout)/i.test(c.text)));
-  const extra = new Set(ok.filter((c) => !feats.includes(c) && c !== goal && !old(c) && about(c, "features") >= TOPIC));
+  const liked = ok.find((c) => c !== goal && !old(c) && LIKED(c.text)); if (liked) set("design", hedged(liked).length ? "maybe" : "yes", liked, "The client named sites they like.", hedged(liked), { name: MORE_NAMES.design });
+  const feats = ok.filter((c) => FEATURE.test(c.text.replace(/\S+@\S+/g, "")) && c !== goal && c !== liked && !old(c) && !(MONEY.test(c.text) && !/\b(checkout|payments?)\b/i.test(c.text)) && !(ASSET.logo.test(c.text) && !/\b(book|form|checkout)/i.test(c.text)));
+  const extra = new Set(ok.filter((c) => !feats.includes(c) && c !== goal && c !== liked && !old(c) && about(c, "features") >= TOPIC));
   if (extra.size) feats.splice(0, feats.length, ...[...feats, ...extra].sort((a, b) => a.start - b.start));
   if (goal && find(/\b(?:with|that has|including)\s+(.+)$/i, goal.text) && FEATURE.test(find(/\b(?:with|that has|including)\s+(.+)$/i, goal.text)[1])) {
     const m = find(/\b(?:with|that has|including)\s+(.+)$/i, goal.text), at = goal.start + m.index + m[0].length - m[1].length; feats.unshift({ start: at, end: goal.end, text: text.slice(at, goal.end), sentence: goal.sentence });
@@ -147,7 +155,7 @@ export function analyze(raw, source = 0) {
   const question = (c) => asked(c) && !POLITE.test(c.text), open = (c) => hedged(c).length || question(c) || firmness(c) < (extra.has(c) ? SURE : isOut(c) ? 0 : DOUBT);
   const softWhy = (c) => (hedged(c).length ? `They said ${quoteList(hedged(c))}, so it is not agreed yet.` : question(c) ? "They asked this as a question, so it is not agreed yet." : UNSETTLED);
   const out = feats.filter((c) => isOut(c) && !open(c)), soft = feats.filter((c) => !out.includes(c) && open(c)), firm = feats.filter((c) => !out.includes(c) && !soft.includes(c));
-  const join = (list) => ({ val: list.map((c) => tidy(c.text)).join("; "), more: list.slice(1).map((c) => ({ quote: c.text, start: c.start, end: c.end })) });
+  const join = (list) => ({ val: list.map((c) => tidy(c.text)).join("; "), own: tidy(list[0].text), more: list.slice(1).map((c) => ({ quote: c.text, start: c.start, end: c.end, val: tidy(c.text) })) });
   if (firm.length) set("features", "yes", firm[0], "A plain request with no maybe in it.", [], join(firm));
   else if (soft.length) set("features", "maybe", soft[0], softWhy(soft[0]), soft.flatMap(circle), join(soft));
   if (firm.length && soft.length) set("extras", "maybe", soft[0], softWhy(soft[0]), soft.flatMap(circle), { name: "Extras", ...join(soft) });
@@ -156,7 +164,7 @@ export function analyze(raw, source = 0) {
   /* Content: who supplies the logo, the text and the photos */
   const assets = ok.filter((c) => c !== goal && Object.values(ASSET).some((r) => r.test(c.text)));
   if (assets.length) {
-    const have = Object.keys(ASSET).filter((k) => assets.some((c) => ASSET[k].test(c.text))), lack = Object.keys(ASSET).filter((k) => !have.includes(k)), h = assets.flatMap(hedged);
+    const have = Object.keys(ASSET).filter((k) => assets.some((c) => ASSET[k].test(c.text) && !lacks(c.text, ASSET[k]))), lack = Object.keys(ASSET).filter((k) => !have.includes(k)), h = assets.flatMap(hedged);
     set("content", lack.length || h.length ? "maybe" : "yes", assets[0], lack.length ? `Nobody mentioned the ${listAnd(lack.map((k) => (k === "logo" ? "logo" : k)))}.` : h.length ? `They said ${quoteList(h)}, so check who supplies it.` : "Logo, text and photos are all covered.", h, { lack, ...join(assets) });
   }
 
@@ -187,7 +195,7 @@ export function analyze(raw, source = 0) {
   /* What only our model noticed, and what it doubts */
   const found = Object.values(items);
   if (items.features && feats.every((c) => extra.has(c))) items.features.model = true;
-  for (const x of found) if (x.s === "yes" && !["goal", "features", "excluded", "revisions", "pages", "budget"].includes(x.id)) { const c = ok.find((y) => y.start === x.start && y.end === x.end); if (c && firmness(c) < DOUBT) Object.assign(x, { s: "maybe", why: UNSETTLED, vague: whole(c) }); }
+  for (const x of found) if (x.s === "yes" && !(liked && x.id === "design") && !["goal", "features", "excluded", "revisions", "pages", "budget"].includes(x.id)) { const c = ok.find((y) => y.start === x.start && y.end === x.end); if (c && firmness(c) < DOUBT) Object.assign(x, { s: "maybe", why: UNSETTLED, vague: whole(c) }); }
   for (const [slot, id, lacking] of FILLS) { if (items[id]) continue;
     const c = ok.filter((y) => y !== goal && about(y, slot) >= TOPIC).sort((a, b) => about(b, slot) - about(a, slot))[0]; if (!c) continue;
     const sure = !lacking && firmness(c) >= SURE && !hedged(c).length && !asked(c) && !old(c) && (id !== "signoff" || (PERSON.test(c.text) && !GROUP.test(c.text)));
@@ -200,22 +208,61 @@ export function analyze(raw, source = 0) {
   return { items, warnings, contacts, found: Object.keys(items).length };
 }
 
-const topics = (x) => [x, ...(x.more || [])].flatMap((c) => { const known = all(FEATURE, c.quote).map((m) => m[0]); return known.length || !x.model ? known : c.quote.match(/\p{L}{5,}/gu) || []; }).map((w) => w.toLowerCase().split(/\s+/).at(-1).replace(/s$/, ""));
+/* What a request is about: its known feature words, or its longer words when only our model noticed it. */
+const PLAIN = /^(?:would|could|should|there|their|about|please|online|websites?|people|customers?|users?|clients?|visitors?|really|after|before|which|where|these|those|things?|still|maybe|actually|needs?|wants?|anymore)$/i;
+const topics = (p) => { const known = all(FEATURE, p.quote).map((m) => m[0]); return (known.length || !p.model ? known : (p.quote.match(/\p{L}{4,}/gu) || []).filter((w) => !PLAIN.test(w))).map((w) => w.toLowerCase().split(/\s+/).at(-1).replace(/s$/, "")); };
+const same = (p, q) => { const b = topics(q); return topics(p).some((t) => b.some((u) => t === u || (t.length > 3 && u.length > 3 && t.slice(0, 4) === u.slice(0, 4)))); };
+const parts = (x) => (x ? [{ quote: x.quote, start: x.start, end: x.end, source: x.source, val: x.own ?? x.val }, ...(x.more || []).map((m) => ({ source: x.source, ...m }))].map((p) => ({ model: x.model, ...p })) : []);
+const record = (x) => ({ val: x.val, quote: x.quote, start: x.start, end: x.end, source: x.source, s: x.s, was: x.was });
 
+/* "Shop is a yes" or "No shop": a short answer to something the client left open before. */
+export function answer(open, text) {
+  const stems = (t) => (t.match(/\p{L}{4,}/gu) || []).filter((w) => !PLAIN.test(w) && !/^(?:pages?|have|nice|later|also|with|just|some|please|budget|allows?|time)$/i.test(w)).map((w) => w.toLowerCase().slice(0, 4)), about = stems(open);
+  for (const m of text.matchAll(/[^.!?\n;]+[.!?]?/g)) {
+    const t = m[0].trim(), start = m.index + m[0].indexOf(t), no = /\b(?:no|not|don['’]?t|skip|without|drop|remove|leave out|nahi|nahin)\b/i.test(t), yes = /\b(?:yes|yep|yeah|yup|sure|ok|okay|definitely|add|include|keep|want|need|haan|chahiye)\b|\bis in\W*$/i.test(t);
+    if (!t || t.endsWith("?") || t.split(/\s+/).length > 7 || hedgeIn(t) || !(yes || no) || !stems(t).some((w) => about.includes(w))) continue;
+    return { quote: t, start, end: start + t.length, yes: !no };
+  }
+  return null;
+}
+
+/* Requests are a list, so a reply adds to it. A later yes or no replaces only the request it is about. */
+function addRequests(map, r, i, text) {
+  const f = map.features, now = r.items.features, firm = (x) => x?.s === "yes", list = { features: firm(f) ? parts(f) : [], extras: [...(f && !firm(f) ? parts(f) : []), ...parts(map.extras)], excluded: parts(map.excluded) };
+  const before = { ...map }, hit = {}; let note = "";
+  const add = (to, p) => { for (const id of ["features", "extras", "excluded"]) { const stay = list[id].filter((q) => q.source === i || !same(p, q)); if (stay.length < list[id].length) { p.old = list[id].find((q) => !stay.includes(q)).val; hit[id] = hit[to] = true; list[id] = stay; } } list[to].push(p); hit[to] ??= false; };
+  const from = (x, to) => parts(x).forEach((p, n) => { add(to, p); if (p.old) (n ? x.more[n - 1] : x).old = p.old; });
+  if (firm(now)) from(now, "features"); from(r.items.excluded, "excluded");
+  [...(now && !firm(now) ? parts(now) : []), ...parts(r.items.extras)].forEach((p) => { if (list.features.some((q) => same(p, q))) { note = `A later reply sounds less sure: “${p.quote}”`; } else add("extras", p); });
+  for (const q of [...list.extras]) { if (q.source === i || !list.extras.includes(q)) continue; const a = answer(q.quote, text); if (!a || Object.values(r.items).some((x) => LISTED.includes(x.id) && parts(x).some((p) => p.start < a.end && a.start < p.end))) continue;
+    const id = a.yes ? "features" : "excluded", p = { quote: a.quote, start: a.start, end: a.end, source: i, val: a.yes ? q.val : a.quote.replace(/[.!]+$/, ""), old: q.val }, x = r.items[id];
+    list.extras = list.extras.filter((y) => y !== q); list[id].push(p); hit.extras = hit[id] = true;
+    if (x && x.s === "yes") (x.more ||= []).push(p); else if (!x) r.items[id] = { id, name: NAMES[id] || "Not included", s: "yes", ...p, own: p.val, why: a.yes ? "The client said yes to this." : "The client ruled this out.", vague: [], more: [] }; }
+  const put = (id, s, l, as = id) => { const was = before[as] || (id === "extras" ? before.features : undefined); if (!l.length) { delete map[as]; return; } if (hit[id] === undefined && as === id) return;
+    const lead = l.find((p) => p.source === i) || l[0], base = lead.source === i ? [r.items.features, r.items.extras, r.items.excluded].find((x) => x && parts(x).some((p) => p.start === lead.start)) : was;
+    map[as] = { ...base, id: as, name: { features: "Features", extras: "Extras", excluded: "Not included" }[as], s, val: l.map((p) => p.val).join("; "), own: lead.val, quote: lead.quote, start: lead.start, end: lead.end, source: lead.source, model: lead.model, note: undefined, more: l.filter((p) => p !== lead), by: i, was: hit[id] && was ? record(was) : was?.was }; };
+  if (list.features.length) { put("features", "yes", list.features); put("extras", "maybe", list.extras); } else { delete map.extras; put("extras", "maybe", list.extras, "features"); }
+  put("excluded", "yes", list.excluded); if (note && map.features) map.features = { ...map.features, note };
+}
+
+const LISTED = ["features", "extras", "excluded"];
 /* The whole brief is worked out again each time from the message, the replies and the person's own edits.
    The newest clear statement wins, the older one stays on record, and a person's edit always beats both. */
 export function build(message, replies = [], edits = {}) {
   const texts = [message, ...replies], runs = texts.map((t, i) => analyze(t, i)), map = {};
-  runs.forEach((r, i) => Object.values(r.items).forEach((x) => {
+  runs.forEach((r, i) => { Object.values(r.items).forEach((x) => {
+    if (i && LISTED.includes(x.id)) return;
     const was = map[x.id];
     if (i && x.id === "goal" && was && was.s === "yes") return;
+    /* The logo in the message and the text in a reply add up. */
+    if (i && x.id === "content" && was?.lack && x.lack && !x.vague.length) { const left = x.lack.filter((k) => was.lack.includes(k)); Object.assign(x, { lack: left, ...(!left.length ? { s: "yes", why: "Logo, text and photos are all covered." } : { why: `Nobody mentioned the ${listAnd(left)}.` }) }); }
+    /* "Modern" is settled once they show what they mean. */
+    if (i && x.id === "design" && x.s === "yes" && map.goal?.s === "maybe" && map.goal.vague.length && map.goal.vague.every((v) => styleIn(v.text))) map.goal = { ...map.goal, s: "yes", vague: [], why: "They showed what they mean in a reply." };
     /* A guess by the model alone never replaces a clear answer. */
     if (i && x.model && was && was.s === "yes") return;
     if (was && was.s === "yes" && x.s === "maybe") { map[x.id] = { ...was, note: `A later reply sounds less sure: “${x.quote}”` }; return; }
-    /* A later yes or no settles an earlier maybe about the same thing. */
-    if (i && map.extras && map.extras.source < i && (x.id === "excluded" || x.id === "features") && topics(x).some((t) => topics(map.extras).includes(t))) delete map.extras;
-    map[x.id] = was ? { ...x, was: { val: was.val, quote: was.quote, start: was.start, end: was.end, source: was.source, s: was.s, was: was.was } } : x;
-  }));
+    map[x.id] = was ? { ...x, was: record(was) } : x;
+  }); if (i && (map.extras || map.features?.s === "maybe" || LISTED.some((id) => r.items[id]))) addRequests(map, r, i, texts[i]); });
   const ids = [...FIELD_IDS]; if (map.extras) ids.splice(3, 0, "extras"); if (map.excluded) ids.splice(3, 0, "excluded"); ids.push(...Object.keys(MORE_NAMES).filter((id) => map[id]));
   const items = ids.map((id) => {
     const auto = map[id] || { id, name: NAMES[id], s: "no", val: TBC, quote: null, why: MISSING[id], vague: [] }, e = edits[id];

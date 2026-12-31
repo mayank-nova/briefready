@@ -152,3 +152,15 @@ describe("keeps a firm fact confirmed", () => {
     expect(check(text, slot, quote, value).reasons).toEqual([]);
   });
 });
+
+describe("sites named as an answer about the look", () => {
+  it("is a clear answer, even with 'something like' in front", () => {
+    const text = "Something like stripe.com and linear.app";
+    expect(check(text, "design", text).status).toBe("confirmed");
+  });
+  it("stays doubtful without a site, with a real maybe, or about anything else", () => {
+    expect(check("Something like a warm feel", "design", "Something like a warm feel").status).toBe("unclear");
+    expect(check("Maybe stripe.com", "design", "stripe.com").status).toBe("unclear");
+    expect(check("Something like stripe.com checkout", "features", "Something like stripe.com checkout").status).toBe("unclear");
+  });
+});
