@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="obsidian" data-accent="yellow" data-status="refined" data-font="sans" data-radius="mid">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BriefReady — Pre-quote brief verifier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Slim 48px Precision App Bar -->
+  <header class="appbar">
+    <div class="appbar-left">
+      <a href="#viewWorkspace" class="brand" id="brandHome" aria-label="BriefReady">
+        <svg class="brand-glyph" width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <rect x="2" y="2.5" width="16" height="15" rx="2.5" stroke="currentColor" stroke-width="1.6" />
+          <line x1="5.5" y1="7.2" x2="14.5" y2="7.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          <line x1="5.5" y1="10.8" x2="11.5" y2="10.8" stroke="var(--proof-line)" stroke-width="2.2" stroke-linecap="round" />
+          <circle cx="14" cy="10.8" r="1.4" fill="var(--status-confirmed)" />
+        </svg>
+        <span class="brand-word">BriefReady</span>
+      </a>
+
+      <span class="bar-divider" aria-hidden="true"></span>
+
+      <nav class="app-nav" role="tablist" aria-label="Views">
+        <button type="button" class="nav-tab active" role="tab" aria-selected="true" data-view="workspace" id="tabWorkspace">
+          Workspace
+        </button>
+        <button type="button" class="nav-tab" role="tab" aria-selected="false" data-view="demo" id="tabDemo">
+          AI vs BriefReady
+        </button>
+      </nav>
+    </div>
+
+    <div class="appbar-right">
+      <div class="sample-select-wrap">
+        <label for="presetSelect" class="sr-only">Sample message</label>
+        <select id="presetSelect" class="app-select" aria-label="Load sample client message">
+          <option value="dental">Dental clinic</option>
+          <option value="vague">6-word vague</option>
+          <option value="bakery">Bakery store</option>
+          <option value="saas">SaaS redesign</option>
+        </select>
+      </div>
+
+      <span class="bar-divider hide-sm" aria-hidden="true"></span>
+
+      <div class="theme-dots hide-sm" role="group" aria-label="Switch theme">
+        <button type="button" class="t-dot active" data-quick-theme="obsidian" title="Obsidian Dark" aria-label="Obsidian Dark"></button>
+        <button type="button" class="t-dot" data-quick-theme="swiss" title="Swiss Daylight" aria-label="Swiss Daylight"></button>
+        <button type="button" class="t-dot" data-quick-theme="paper" title="Paper Desk" aria-label="Paper Desk"></button>
+        <button type="button" class="t-dot" data-quick-theme="blueprint" title="Blueprint" aria-label="Blueprint"></button>
+        <button type="button" class="t-dot" data-quick-theme="espresso" title="Espresso" aria-label="Espresso"></button>
+      </div>
+
+      <button
+        type="button"
+        class="customize-btn"
+        id="openCustomize"
+        aria-expanded="false"
+        aria-controls="customizePopover"
+      >
+        <span class="c-swatch" aria-hidden="true"></span>
+        <span id="themeNameLabel">Obsidian</span>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Compact Anchored Style Popover -->
+  <div class="popover-backdrop" id="popoverBackdrop" hidden></div>
+  <section
+    class="customize-popover"
+    id="customizePopover"
+    role="dialog"
+    aria-label="Theme and color settings"
+    hidden
+  >
+    <div class="pop-section">
+      <div class="pop-head">
+        <span>Theme</span>
+        <span class="pop-meta" id="popThemeMode">Dark</span>
+      </div>
+      <div class="pop-themes">
+        <button type="button" class="pop-theme-card active" data-theme-pick="obsidian">
+          <span class="pt-prev pt-obsidian"><i></i><b></b></span>
+          <span>Obsidian</span>
+        </button>
+        <button type="button" class="pop-theme-card" data-theme-pick="swiss">
+          <span class="pt-prev pt-swiss"><i></i><b></b></span>
+          <span>Swiss</span>
+        </button>
+        <button type="button" class="pop-theme-card" data-theme-pick="paper">
+          <span class="pt-prev pt-paper"><i></i><b></b></span>
+          <span>Paper</span>
+        </button>
+        <button type="button" class="pop-theme-card" data-theme-pick="blueprint">
+          <span class="pt-prev pt-blueprint"><i></i><b></b></span>
+          <span>Blueprint</span>
+        </button>
+        <button type="button" class="pop-theme-card" data-theme-pick="espresso">
+          <span class="pt-prev pt-espresso"><i></i><b></b></span>
+          <span>Espresso</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="pop-rule"></div>
+
+    <div class="pop-section">
+      <div class="pop-head">
+        <span>Active proof accent</span>
+        <span class="pop-meta" id="popAccentName">Yellow</span>
+      </div>
+      <div class="pop-accents">
+        <button type="button" class="pop-acc active" data-accent-pick="yellow" style="--sw:#EAB308" aria-label="Yellow accent" title="Yellow"></button>
+        <button type="button" class="pop-acc" data-accent-pick="ink" style="--sw:currentColor" aria-label="Neutral ink accent" title="Neutral"></button>
+        <button type="button" class="pop-acc" data-accent-pick="blue" style="--sw:#3B82F6" aria-label="Blue accent" title="Blue"></button>
+        <button type="button" class="pop-acc" data-accent-pick="emerald" style="--sw:#10B981" aria-label="Emerald accent" title="Emerald"></button>
+        <button type="button" class="pop-acc" data-accent-pick="coral" style="--sw:#F43F5E" aria-label="Coral accent" title="Coral"></button>
+        <button type="button" class="pop-acc" data-accent-pick="amber" style="--sw:#F97316" aria-label="Amber accent" title="Amber"></button>
+      </div>
+    </div>
+
+    <div class="pop-rule"></div>
+
+    <div class="pop-section pop-grid-2">
+      <div>
+        <div class="pop-head"><span>Typography</span></div>
+        <div class="pop-seg">
+          <button type="button" class="seg-opt active" data-font-pick="sans">Sans</button>
+          <button type="button" class="seg-opt" data-font-pick="serif">Serif</button>
+          <button type="button" class="seg-opt" data-font-pick="mono">Mono</button>
+        </div>
+      </div>
+      <div>
+        <div class="pop-head"><span>Corners</span></div>
+        <div class="pop-seg">
+          <button type="button" class="seg-opt" data-radius-pick="sharp">3px</button>
+          <button type="button" class="seg-opt active" data-radius-pick="mid">6px</button>
+          <button type="button" class="seg-opt" data-radius-pick="soft">10px</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="pop-section">
+      <div class="pop-head">
+        <span>Status colors</span>
+        <span class="pop-meta">Green · Amber · Red</span>
+      </div>
+      <div class="pop-seg">
+        <button type="button" class="seg-opt active" data-status-pick="refined">Refined</button>
+        <button type="button" class="seg-opt" data-status-pick="vivid">High contrast</button>
+      </div>
+    </div>
+
+    <div class="pop-footer">
+      <button type="button" class="text-btn" id="resetThemeBtn">Reset</button>
+      <button type="button" class="text-btn strong" id="copyTokensBtn">Copy CSS tokens</button>
+    </div>
+  </section>
+
+  <!-- =================================================================
+       VIEW 1: FULL-VIEWPORT SPLIT WORKBENCH
+       ================================================================= -->
+  <main id="viewWorkspace" class="workbench">
+    <!-- LEFT PANE: Source Message Document & Reply Composer -->
+    <section class="pane pane-source" aria-label="Client message source">
+      <div class="pane-head">
+        <div class="pane-head-left">
+          <span class="mono-id">msg_1</span>
+          <span class="pane-meta" id="sourceMeta">168 chars · WhatsApp / email</span>
+        </div>
+        <div class="pane-head-right">
+          <label class="inline-check" title="Redact emails and phone numbers in preview">
+            <input type="checkbox" id="maskToggle" />
+            <span>Mask PII</span>
+          </label>
+          <button type="button" class="pane-btn" id="toggleEditSourceBtn">Edit / Paste</button>
+        </div>
+      </div>
+
+      <div class="progress-rail" id="progressRail" hidden aria-live="polite">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+
+      <div class="pane-scroll source-scroll">
+        <div id="proofViewWrap" class="source-doc-wrap">
+          <p class="doc-caption" id="docCaption">
+            Click any checklist row to highlight its exact quoted span.
+          </p>
+          <div class="source-document" id="sourceTextDisplay" tabindex="0"></div>
+          <div class="proof-detail" id="proofInspector"></div>
+        </div>
+
+        <div id="editSourceWrap" class="edit-source-wrap" hidden>
+          <label for="messageInput" class="edit-label">Paste any client message</label>
+          <textarea
+            id="messageInput"
+            class="source-textarea"
+            rows="7"
+            maxlength="2000"
+            placeholder="Paste a client WhatsApp message, email, or Slack note…"
+          ></textarea>
+          <div class="edit-source-bar">
+            <span class="pane-meta" id="charCounter">0 / 2000</span>
+            <div class="btn-row">
+              <button type="button" class="btn-quiet" id="cancelEditSourceBtn">Cancel</button>
+              <button type="button" class="btn-quiet" id="clearInputBtn">Clear</button>
+              <button type="button" class="btn-solid" id="analyzeBtn">Check brief</button>
+            </div>
+          </div>
+          <p class="privacy-line">Runs locally in preview · No database stores client messages.</p>
+        </div>
+
+        <div id="replyProofWrap" class="reply-doc-wrap" hidden>
+          <div class="reply-doc-head">
+            <span class="mono-id is-reply">msg_2</span>
+            <span class="pane-meta">Follow-up reply</span>
+            <button type="button" class="link-quiet" id="resetReplyBtn">Clear reply</button>
+          </div>
+          <div class="source-document is-reply-doc" id="replyTextDisplay"></div>
+        </div>
+      </div>
+
+      <!-- Pinned Reply Diff Dock -->
+      <div class="reply-dock" id="replyDock">
+        <div class="reply-dock-toggle">
+          <button type="button" class="reply-trigger" id="toggleReplyBtn" aria-expanded="false" aria-controls="replyComposer">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            <span>Paste client reply <span class="mono-inline">msg_2</span></span>
+          </button>
+          <button type="button" class="link-quiet" id="fillSampleReplyBtn">Try sample reply</button>
+        </div>
+
+        <div class="reply-composer" id="replyComposer" hidden>
+          <textarea
+            id="replyInput"
+            class="reply-textarea"
+            rows="3"
+            maxlength="1500"
+            placeholder="Paste the client's follow-up answer — locked edits stay untouched…"
+          ></textarea>
+          <div class="reply-composer-bar">
+            <span class="pane-meta">Detects updates &amp; contradictions</span>
+            <button type="button" class="btn-solid btn-sm" id="compareReplyBtn">Compare reply</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT PANE: Hairline Checklist Table / Questions / Final Brief -->
+    <section class="pane pane-audit" aria-label="Brief audit and outputs">
+      <div class="pane-head audit-head">
+        <div class="sub-tabs" role="tablist" aria-label="Right pane view">
+          <button type="button" class="sub-tab active" role="tab" aria-selected="true" data-rtab="checklist">
+            Checklist <span class="tab-count" id="tabCountAll">8</span>
+          </button>
+          <button type="button" class="sub-tab" role="tab" aria-selected="false" data-rtab="questions">
+            Questions <span class="tab-count" id="tabCountQ">5</span>
+          </button>
+          <button type="button" class="sub-tab" role="tab" aria-selected="false" data-rtab="brief">
+            Brief
+          </button>
+        </div>
+
+        <div class="filter-strip" id="filterStrip" role="group" aria-label="Filter by status">
+          <button type="button" class="f-btn active" data-filter="all">All</button>
+          <button type="button" class="f-btn" data-filter="confirmed" title="Show Confirmed">
+            <span class="dot is-confirmed" aria-hidden="true"></span>
+            <span id="countConfirmed">0</span>
+            <span class="sr-only">Confirmed</span>
+          </button>
+          <button type="button" class="f-btn" data-filter="unclear" title="Show Unclear">
+            <span class="dot is-unclear" aria-hidden="true"></span>
+            <span id="countUnclear">0</span>
+            <span class="sr-only">Unclear</span>
+          </button>
+          <button type="button" class="f-btn" data-filter="missing" title="Show Missing">
+            <span class="dot is-missing" aria-hidden="true"></span>
+            <span id="countMissing">0</span>
+            <span class="sr-only">Missing</span>
+          </button>
+          <button type="button" class="f-btn" data-filter="conflict" id="conflictFilterBtn" title="Show Conflicts" hidden>
+            <span class="dot is-conflict" aria-hidden="true"></span>
+            <span id="countConflict">0</span>
+            <span class="sr-only">Conflicts</span>
+          </button>
+          <button type="button" class="f-btn" data-filter="locked" id="lockedFilterBtn" title="Show Locked">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <rect x="4" y="11" width="16" height="10" rx="2" />
+              <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+            </svg>
+            <span id="countLocked">0</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="notice-strip" id="diffAlert" hidden role="status" aria-live="polite"></div>
+
+      <div class="pane-scroll audit-scroll">
+        <div id="panelChecklist">
+          <div class="table-cols" aria-hidden="true">
+            <span>Field</span>
+            <span>Status</span>
+            <span>Extracted claim &amp; proof</span>
+            <span class="col-actions">Actions</span>
+          </div>
+          <div class="audit-rows" id="resultsList" role="list"></div>
+        </div>
+
+        <div id="panelQuestions" hidden>
+          <div class="panel-intro">
+            <h2>Questions to send before quoting</h2>
+            <p>Capped at 5 blockers so clients actually reply. Edit any line or uncheck items you do not need.</p>
+          </div>
+          <div class="q-rows" id="questionsList"></div>
+        </div>
+
+        <div id="panelBrief" hidden>
+          <div class="panel-intro">
+            <h2>Confirmed-only brief</h2>
+            <p>Only verified quotes or locked manual edits are finalized. Unresolved items stay marked “To be confirmed.”</p>
+          </div>
+          <div class="brief-table" id="briefPreview"></div>
+        </div>
+      </div>
+
+      <footer class="audit-dock">
+        <div class="dock-summary" id="dockSummary"></div>
+        <div class="dock-actions">
+          <button type="button" class="btn-quiet" id="copyBriefBtn">Copy brief</button>
+          <button type="button" class="btn-solid" id="copyQuestionsBtn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect x="9" y="9" width="13" height="13" rx="2" />
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+            </svg>
+            <span id="copyQuestionsLabel">Copy 5 questions</span>
+          </button>
+        </div>
+      </footer>
+    </section>
+  </main>
+
+  <!-- =================================================================
+       VIEW 2: SIDE-BY-SIDE DIFF DEMO ("AI without our checks" vs BriefReady)
+       ================================================================= -->
+  <main id="viewDemo" class="demo-stage" hidden>
+    <section class="demo-top-bar">
+      <div class="demo-top-row">
+        <div>
+          <h1 class="demo-title">AI without our checks vs BriefReady</h1>
+          <p class="demo-sub">Same client message fed to both. Click any BriefReady row to highlight its source words.</p>
+        </div>
+        <div class="demo-tabs" role="group" aria-label="Demo scenario">
+          <button type="button" class="d-tab active" data-demo="dental">Dental clinic</button>
+          <button type="button" class="d-tab" data-demo="hedgeTrap">“maybe Meta ads”</button>
+          <button type="button" class="d-tab" data-demo="vague">6-word vague</button>
+          <button type="button" class="d-tab" data-demo="saas">SaaS injection</button>
+        </div>
+      </div>
+
+      <div class="demo-source-strip">
+        <span class="mono-id">input</span>
+        <div class="demo-source-text" id="demoSourceText"></div>
+      </div>
+
+      <div class="demo-metrics" id="demoScoreboard" aria-label="Comparison metrics"></div>
+    </section>
+
+    <section class="demo-split">
+      <div class="demo-pane demo-pane-raw">
+        <div class="demo-pane-head">
+          <div class="demo-pane-title">
+            <span class="dot is-missing" aria-hidden="true"></span>
+            <h2>AI without our checks</h2>
+          </div>
+          <span class="pane-meta">Raw chatbot output</span>
+        </div>
+        <div class="diff-list" id="demoRawList"></div>
+      </div>
+
+      <div class="demo-pane demo-pane-gated">
+        <div class="demo-pane-head">
+          <div class="demo-pane-title">
+            <span class="dot is-confirmed" aria-hidden="true"></span>
+            <h2>BriefReady</h2>
+          </div>
+          <span class="pane-meta">Verified offsets + hedge &amp; gap checks</span>
+        </div>
+        <div class="diff-list" id="demoGatedList"></div>
+      </div>
+    </section>
+
+    <footer class="demo-foot">
+      Illustrative side-by-side preview. Live false-confirm &amp; false-downgrade % are evaluated with Vitest ablation logs across 25–30 labeled cases.
+    </footer>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
