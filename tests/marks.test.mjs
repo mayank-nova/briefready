@@ -53,6 +53,7 @@ test("a date for sending photos, a quote or a call is not the launch date", () =
 test("the notes fit the work and the words", () => { const u = (kind, t, q, vague, reasons = [], o) => { const start = t.indexOf(q), v = vague ? t.indexOf(vague) : start, x = { id: "i1", kind, s: "maybe", start, end: start + q.length, quote: q, vague: [{ start: v, end: v + (vague || q).length }], reasons }, { echo, say } = unclear(x, t, o); return `${echo} ${say}`.trim(); };
   assert.equal(u("deadline", "We print cups on 20 February 2027.", "20 February 2027", "", ["a second AI thinks the client may not have settled this"]), "20 February 2027? Is this date fixed?");
   assert.equal(u("deadline", "Launch on 15 March 2027 but it can slip", "Launch on 15 March 2027", "", ["also said: “it can slip”"]), "15 March 2027? They also said “it can slip”. Is this date fixed?");
+  assert.equal(u("deadline", "Launch on 15 March 2027 but it can slip", "Launch on 15 March 2027", "can slip", ["unsure word: “can slip”", "also said: “it can slip”"]), "Can slip? Is this date fixed?");
   assert.equal(u("deadline", "Opens 1 April so it has to be up before that.", "it has to be up before that"), "Before that? Which date exactly?");
   assert.equal(u("design", "Something minimal but warm", "Something minimal but warm", "", ["vague design preference"], { website: false }), "Minimal how? Ask for 2 or 3 examples they like.");
   assert.equal(u("design", "A store like Nykaa but for pet food", "like Nykaa but for pet food"), "Like Nykaa? What do they like most about it?");
@@ -75,3 +76,7 @@ test("every item in a must-have list is as firm as its start, but doubts in the 
   const f = item(build("It must have online booking, a price list, reviews, coupons and a gallery."), "features"); assert.equal(f.s, "yes"); for (const w of [/price list/i, /reviews/i, /coupons/i]) assert.match(f.val, w);
   const b = build("It must have booking, but the blog is optional, gallery."); assert.doesNotMatch(item(b, "features").val, /blog/i); assert.match(item(b, "extras").val, /blog/i);
   assert.equal(item(b, "extras").val, "The blog"); assert.notEqual(item(build("We don't want to have a blog, reviews."), "features")?.s, "yes"); });
+test("the goal is clear once the client says who they are, and an unclear goal circles the project", () => {
+  const demo = "Hi! We run a small yoga studio and need a website with class timings and online booking. Maybe a blog later."; assert.equal(analyze(demo).items.goal.s, "yes"); assert.equal(analyze("We are a dental clinic. We need a new website with booking.").items.goal.s, "yes");
+  const t = "Please could you make a website with class timings and online booking", x = analyze(t).items.goal; assert.equal(x.s, "maybe"); assert.equal(circles(x, t)[0].text, "website");
+});

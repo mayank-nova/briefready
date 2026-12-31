@@ -7,6 +7,7 @@ const LONGEST = 22; /* A circle never breaks over two lines, so it must fit on a
 const MAKES = { logo: "makes the logo", text: "writes the text", photos: "takes the photos" };
 /* The words that carry the doubt, by subject. The first pattern that fits wins. */
 const POINT = {
+  goal: [/\b(?:web ?sites?|web ?page|landing page|site|online (?:store|shop)|shop|store|app|platform|portal|blog|logo|brochure|poster|video|reels?|newsletter)\b/iu],
   deadline: [new RegExp(`\\b(?:\\d{1,2}(?:st|nd|rd|th)?(?: of)? ${MONTHS}|${MONTHS}\\.? \\d{1,2}(?:st|nd|rd|th)?\\b)(?:,? \\d{4})?`, "iu"), /\b(?:before|by|until) (?:that|then)\b/iu, /\b(?:next|this|early|mid|late)\s+\p{L}+/iu, /\b(?:asap|soon|quickly|urgent(?:ly)?|jaldi)\b/iu, /(?<=\b(?:before|by|until|after|in|for|around)\s+(?:the\s+|our\s+|my\s+)?)(?!the\b|our\b|my\b)\p{L}+\s+\p{L}+/iu, /(?<=\b(?:before|by|until|after|in|around)\s+(?:the\s+|our\s+|my\s+)?)(?!the\b|our\b|my\b)\p{L}+/iu],
   content: [/\b(?:some\s+|the\s+|our\s+|my\s+)?(?:logo|photo\w*|pictures?|images?|text|copy|content)\b/iu],
   signoff: [/\b(?:partner|husband|wife|boss|manager|sister|brother|son|daughter|father|mother)\s+(?!and\b|will\b|has\b|is\b)\p{Lu}\p{L}+/u, /\b(?:both|everyone|everybody|all of us)\b/iu, /\b(?:my|our|the)\s+\p{L}+/iu, /\bwe\b/iu],
@@ -44,8 +45,8 @@ export const fits = (c) => c.end - c.start <= LONGEST;
 const RESTATED = /\b(?:exact|specif\p{L}+|rough|ranges?|vague|unclear|unsure|not sure|uncertain|not decided|preference)\b/iu;
 const PLAINLY = /^(?:around|about|approx\w*|roughly|almost|nearly|soon|asap|quickly|or so)$/i;
 function issue(x, said) {
-  const also = x.reasons?.map((r) => /^also said: [“"](.+)[”"]$/.exec(r)?.[1]).find(Boolean); if (also) return `They also said “${cut(also, 30)}”. `;
-  const t = x.reasons?.find((r) => !/^(?:unsure|vague) word: /.test(r) && !RESTATED.test(r) && r.length < 64); if (!t || !said || hedgeIn(said) || styleIn(said) || PLAINLY.test(said)) return "";
+  const also = x.reasons?.map((r) => /^also said: [“"](.+)[”"]$/.exec(r)?.[1]).find(Boolean); if (also && !(said && also.toLowerCase().includes(said.toLowerCase()))) return `They also said “${cut(also, 30)}”. `;
+  const t = x.reasons?.find((r) => !/^(?:(?:unsure|vague) word|also said): /.test(r) && !RESTATED.test(r) && r.length < 64); if (!t || !said || hedgeIn(said) || styleIn(said) || PLAINLY.test(said)) return "";
   return /second AI|not sure about this/.test(t) ? "Not settled yet. " : cap(t).replace(/[.!?]*$/, ". ");
 }
 /* `echo` repeats the circled words, the way a person would write it in the margin. */

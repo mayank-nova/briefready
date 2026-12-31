@@ -52,6 +52,7 @@ const COUNT = rx(`\\b(${N})(?:\\s*(?:-|–|to|or)\\s*(${N}))?[ -](?:new |main |k
 const SOMEPAGES = rx("\\b(a few|several|some|a couple of|many|lots of|multiple) (?:pages|screens|sections|products|items|templates|posts|videos)\\b", "i");
 const MONEY = rx("(?:₹|\\brs\\.?|\\binr|\\$|\\busd|€|\\beur|£|\\bgbp)\\s?\\d[\\d,.]*\\d*\\s?(?:k|l|lakhs?|m)?\\b|\\b\\d[\\d,.]*\\s?(?:lakhs?|lacs?|crores?)\\b|\\b\\d[\\d,.]*\\s?(?:rupees|dollars|euros|pounds|usd|inr|eur|gbp)\\b|(?<=\\b(?:budget|spend|pay|cost|price)\\b[^.!?\\n]{0,40})\\b\\d[\\d,.]*\\s?(?:k|lakhs?)?\\b(?! (?:pages?|rounds?|days?|weeks?|months?))", "i");
 const STRETCH = rx("\\b(?:we|i|it) (?:can|could|may|might) (?:also )?(?:stretch|increase (?:it|that|this|the budget)|spend more|go (?:a (?:bit|little) |slightly )?(?:higher|up|over|above|more)|be (?:more|less|higher|lower|negotiated))\\b", "gi");
+const WE_ARE = rx("\\b(?:we|i)(?:'re|'m| are| am| run| own| manage) an? ", "i");
 const CHEAP = rx("\\b(cheap|affordable|low[- ]cost|tight budget|small budget|low budget|reasonabl[ey] pric(?:e|ed))\\b", "i");
 const ROUNDS = rx(`\\b(${N})(?:\\s*(?:-|–|to|or)\\s*(${N}))? (?:rounds?|revisions?|sets? of (?:changes|edits)|iterations?)\\b`, "i");
 const CHANGES = rx("\\b(revisions?|rounds? of|iterations?|unlimited (?:changes|edits)|changes along the way)\\b", "i");
@@ -140,9 +141,11 @@ export function analyze(raw, source = 0) {
   if (goal) {
     const label = { val: tidy(goal.text.replace(/^.*?\b(?:need|want|looking for|would like|'d like)\b\s+(?:to\s+)?(?:someone (?:to|who can)\s+)?/i, "")) };
     const v = marks(goal, STYLE, HURRY, HEDGE), style = marks(goal, STYLE);
+    /* "A site for our gym", "a store, but for pet food" and "We run a gym and need a site" all say who it is for. */
+    const at = cs.indexOf(goal), who = /\b(for|our|my|to|apn[aei]|hamar[aei]|liye)\b/i.test(goal.text) || /^\W*(?:but |and )?for\b/i.test(cs[at + 1]?.text || "") || [goal, cs[at - 1]].some((c) => c && WE_ARE.test(c.text));
     if (style.length) set("goal", "maybe", goal, `${quoteList(style)} can mean something different to everyone.`, v, label);
     else if (hedged(goal).length) set("goal", "maybe", goal, `They said ${quoteList(hedged(goal))}, so it is not decided yet.`, v, label);
-    else if ((!/\b(for|our|my|to|apn[aei]|hamar[aei]|liye)\b/i.test(goal.text) && !/^\W*(?:but |and )?for\b/i.test(cs[cs.indexOf(goal) + 1]?.text || "")) || goal.text.split(/\s+/).length < 4) set("goal", "maybe", goal, "It does not say who this is for or what it should achieve.", v, label);
+    else if (!who || goal.text.split(/\s+/).length < 4) set("goal", "maybe", goal, "It does not say who this is for or what it should achieve.", v, label);
     else set("goal", "yes", goal, "A plain request with no maybe in it.", v, label);
   }
 
