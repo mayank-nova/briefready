@@ -40,7 +40,7 @@ Asking a chatbot to write the brief makes this worse, because it fills the gaps 
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TB
   A[Client's message] --> B[Remove emails, phone numbers<br/>and orders to a computer]
   B --> C[Gemini lists facts<br/>with exact quotes]
   C --> D[Code finds each quote<br/>in the real message]
