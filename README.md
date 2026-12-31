@@ -181,9 +181,13 @@ The three Round 3 targets are in [the table above](#our-three-named-improvements
 | [`site/`](site) | The website |
 | [`backend/`](backend) | The API: the AI call, the quote finder and the doubt rules |
 | [`tests/`](tests) | Website tests, the comparison with the AI alone, and a small server that runs both parts locally |
-| [`docs/round-1/`](docs/round-1) | The Round 1 pitch deck |
 | [`docs/early-designs/`](docs/early-designs) | Design ideas we tried first. Not part of the product |
 
 ## Team
 
-Mayank Joshi · Vihaan Garg · Aditya Kumar · Shiv Pandey
+| Member | Did |
+|---|---|
+| Mayank Joshi | Website design and interface |
+| Aditya Kumar | Backend |
+| Vihaan Garg | Research and development |
+| Shiv Pandey | Ideas, testing and reviews |
