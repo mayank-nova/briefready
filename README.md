@@ -160,7 +160,7 @@ To use the AI as well, copy `backend/.env.example` to `backend/.env.local`, add 
 
 | From | Command | Checks |
 |---|---|---|
-| `backend` | `npm test` | 200 tests of the quote finder, the doubt rules, the second AI check, replies and the API. Four of them play 10,000 random conversations |
+| `backend` | `npm test` | 201 tests of the quote finder, the doubt rules, the second AI check, replies and the API. Four of them play 10,000 random conversations |
 | `briefready` | `node --test tests/*.test.mjs` | 58 tests of the browser rules, our own model, and the website together with the real API code, also when the AI is down |
 
 No key is needed. Run `npm install` in `backend` first.
