@@ -58,11 +58,11 @@ const lines = watchLeads($("#desk"));
 function drawMessage() {
   $("#paste").hidden = !!S; if (S) editingMsg = false; $("#keepMsg").hidden = true; $("#letterBox").hidden = $("#below").hidden = !S; if (!S) { $("#letter").innerHTML = ""; return; }
   const warn = B.runs[0].warnings.length, miss = B.forgot || FIELD_IDS.filter((id) => !B.runs[0].items[id]).map((id) => B.items.find((x) => x.id === id).name.toLowerCase());
-  $("#letter").innerHTML = `<p class="readby">${S.ai ? "Read by AI. Every quote is checked against the message." : "Checked with built-in rules, without AI."}</p><div class="letter-text raw" data-src="0">${marked(0)}</div><div class="notes">${notes(0)}</div>${warn ? `<p class="warnbox">The crossed-out line gives orders to a computer, so it is not in your brief. Ask your client about it.</p>` : ""}${miss.length ? `<p class="d-forgot"><b>They forgot to say:</b> ${miss.join(", ")}.</p>` : ""}<div class="acts"><button type="button" class="link" data-edit-msg>Edit the message</button></div>`;
+  $("#letter").innerHTML = `<p class="readby">${S.ai ? "Read by AI. Every quote is checked against the message." : "Checked with built-in rules, without AI."}</p><div class="letter-text raw" data-src="0">${marked(0)}</div><div class="notes">${notes(0)}</div>${warn ? `<p class="warnbox">The crossed-out line gives orders to a computer, so it is not in your brief. Ask your client about it.</p>` : ""}${miss.length ? `<p class="d-forgot"><b>They forgot to say:</b> ${miss.join(", ")}.</p>` : ""}<div class="acts"><button type="button" class="btn plain" data-new><span class="lab">New message</span></button><button type="button" class="link" data-edit-msg>Edit the message</button></div>`;
   const s = SAMPLES.find((x) => x.id === S.sample);
   $("#below").innerHTML = S.replies.map((_, i) => `<article class="reply onpaper"><div class="slip-top"><h3>${S.replies.length > 1 ? `Reply ${i + 1}` : "The client’s reply"}</h3><button type="button" class="x" data-drop="${i}" aria-label="Remove reply ${i + 1}">${CROSS}</button></div><div class="letter-text raw" data-src="${i + 1}">${marked(i + 1)}</div><div class="notes">${notes(i + 1)}</div>${still(i + 1)}</article>`).join("")
     + `<section class="reply onpaper next" id="next" aria-labelledby="nexth"></section>`
-    + `<form class="reply onpaper" id="reply" novalidate><h2><label for="rep">${S.replies.length ? "Another reply?" : "Did the client reply?"}</label></h2><textarea id="rep" spellcheck="false" aria-describedby="repErr" placeholder="Paste the reply here"></textarea><p class="err" id="repErr" role="alert" hidden></p><div class="acts"><button type="submit" class="btn prog"><span class="fill"></span><span class="lab">Add the reply</span></button>${s && !S.replies.length ? '<button type="button" class="link" data-sample-reply>Use a sample reply</button>' : ""}</div></form>`;
+    + `<form class="reply onpaper" id="reply" novalidate><h2><label for="rep">${S.replies.length ? "Another reply?" : "Did the client reply?"}</label></h2><textarea id="rep" spellcheck="false" aria-describedby="repErr" placeholder="Paste the reply here"></textarea><p class="err" id="repErr" role="alert" hidden></p><div class="acts"><button type="submit" class="btn prog"><span class="fill"></span><span class="lab">Add the reply</span></button>${s && !S.replies.length ? '<button type="button" class="link" data-sample-reply>Use a sample reply</button>' : ""}<button type="button" class="link" data-new>Start a new message</button></div></form>`;
   drawNext(); lines();
 }
 const spell = (l) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} and ${l.at(-1)}` : l[0]), names = (l) => [...new Set(l.map((x) => x.name.toLowerCase()))];
@@ -79,7 +79,7 @@ function drawNext() {
   const box = $("#next"); if (!box) return;
   const qs = list.now(), open = B.items.filter((x) => x.s !== "yes"), no = open.filter((x) => x.s === "no").length, some = open.length - no, n = qs.length, count = `${n} ${n === 1 ? "question" : "questions"}`, replied = S.replies.length > 0;
   const did = moved(), stuck = names(open), clear = names(did.filter((x) => x.s === "yes")).filter((x) => !stuck.includes(x)), used = new Set();
-  const asks = (x) => { const q = qs.find((y) => !used.has(y.id) && answers(y, x) && y.id !== "commercial"); if (q) { used.add(q.id); return q.q; } return x.s === "no" ? ASK[x.kind || x.id] : `You said “${x.quote || x.val}”. ${NOTE[x.kind || x.id](x)}`; };
+  const asks = (x) => { const q = qs.find((y) => !used.has(y.id) && answers(y, x) && y.id !== "commercial"); if (q) { used.add(q.id); return q.q; } return x.s === "no" ? ASK[x.kind || x.id] : `You said “${(x.quote || x.val).replace(/[.!?]+$/, "")}”. ${NOTE[x.kind || x.id](x)}`; };
   const rows = replied ? open.map((x) => `<li><b>${x.name}</b>${st(x.s)}<span>${esc(asks(x))}</span></li>`).join("") : "", left = open.some((x) => !qs.some((q) => answers(q, x)));
   box.innerHTML = `<h2 id="nexth" tabindex="-1">${!open.length ? "Everything is clear." : !replied ? "Next, ask your client." : [no && `${no} still missing`, some && `${some} ${no ? "" : "still "}unclear`].filter(Boolean).join(", ") + "."}</h2>
     <p>${replied ? (clear.length ? `The last reply cleared up ${esc(spell(clear))}. ` : "The last reply did not clear up anything. ") + (open.length ? "Ask your client for these:" : "You can price this now.") : open.length ? `${n ? `${count} ${n === 1 ? "is" : "are"} ready for what is unclear or missing. ` : ""}When your client answers, paste the reply below.` : "You can price this now."}</p>
@@ -131,8 +131,8 @@ $$("[data-view]").forEach((b) => b.addEventListener("click", () => go(b.dataset.
 const problem = (field, box, msg) => { box.textContent = msg; box.hidden = !msg; field.setAttribute("aria-invalid", !!msg); if (msg) field.focus(); return !!msg; };
 const wrong = (t) => (!t ? "Paste your client’s message first." : t.length > MAX ? `That is ${t.length.toLocaleString("en")} characters. Cut it to ${MAX.toLocaleString("en")} or fewer.` : t.split(/\s+/).length < 3 ? "That is too short to check. Paste the whole message." : "");
 const tally = () => `${B.counts.yes} confirmed, ${B.counts.maybe} unclear, ${B.counts.no} missing.`;
-/* Work that is not saved yet is put with the saved briefs before something else takes its place. */
-function park() { if (!S || S.sample || saved().some((x) => x.id === S.id)) return; if (write(SAVED, [{ ...snap(), title: name() }, ...saved()])) M.toast("Your last brief is saved at the bottom of the page."); }
+/* Work that is not saved yet is put with the saved briefs before something else takes its place. False means the browser blocked it. */
+function park() { if (!S || S.sample || saved().some((x) => x.id === S.id)) return true; const ok = write(SAVED, [{ ...snap(), title: name() }, ...saved()]); if (ok) M.toast("Your last brief is saved at the bottom of the page."); return ok; }
 function open(x, say) { use(x); draw(); drawCards(); $("#view-message").focus({ preventScroll: true }); scrollTo({ top: 0, behavior: "instant" }); M.handoff($("#letterBox"), 500).then(lines); if (say) M.toast(say); }
 const NOTHING = "There are no project details in that. Paste the part about the work.";
 $("#paste").addEventListener("submit", (e) => {
@@ -213,10 +213,17 @@ $("#sendMenu").addEventListener("click", () => M.closeMenu($("#sendMenu")));
 $(".heart-art").innerHTML = M.heartArt();
 $("#heart").addEventListener("click", () => { const had = saved().some((x) => x.id === S.id), ok = write(SAVED, had ? saved().filter((x) => x.id !== S.id) : [{ ...snap(), title: name() }, ...saved()]);
   if (!ok) return M.toast("Your browser blocked saving. Copy the brief instead.", false); drawBrief(); drawCards(); M.toast(had ? "Removed from saved briefs." : "Saved on this device."); });
-const startOver = () => { S = B = null; $("#msg").value = ""; editingMsg = false; history.replaceState(null, "", location.pathname); draw(); drawCards(); scrollTo({ top: 0, behavior: "instant" }); $("#msg").focus({ preventScroll: true }); M.toast("Cleared. Paste the next message."); };
-M.hold($("#clear"), startOver);
+const startOver = (say) => { S = B = null; $("#msg").value = ""; problem($("#msg"), $("#msgErr"), ""); editingMsg = false; history.replaceState(null, "", location.pathname); draw(); drawCards(); scrollTo({ top: 0, behavior: "instant" }); $("#msg").focus({ preventScroll: true }); if (say) M.toast(say); };
+const CLEARED = "Cleared. Paste the next message.";
+M.hold($("#clear"), () => startOver(CLEARED));
 /* A screen reader sends a click with no press to hold, so it gets a plain question instead. */
-$("#clear").addEventListener("click", (e) => { if (e.detail) $("#clear").title = "Keep holding for one second"; else if (confirm("Clear this message and its brief?")) startOver(); });
+$("#clear").addEventListener("click", (e) => { if (e.detail) $("#clear").title = "Keep holding for one second"; else if (confirm("Clear this message and its brief?")) startOver(CLEARED); });
+/* A new message keeps the old brief. The page's own "Check a message" links do the same, since they would only reload the old one. */
+document.addEventListener("click", (e) => {
+  const b = e.target.closest('[data-new], a[href="/check/"]'); if (!b || !S || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); M.closeMenu($("#navMenu"));
+  if ($("#view-message .busy")) return M.toast("One moment. The last text is still being read.");
+  if (park() || confirm("Your browser blocked saving, so this brief will be lost. Start a new message?")) startOver();
+});
 
 /* ---------- Saved briefs and samples ---------- */
 function drawCards() {

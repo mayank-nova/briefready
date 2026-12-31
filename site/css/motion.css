@@ -180,7 +180,9 @@ html.ink .head{view-transition-name:none}
   }
 }
 @keyframes open{from{clip-path:inset(0 7% 0 7% round 40px)}to{clip-path:inset(0 0 0 0 round 0px)}}
-@keyframes lay{from{transform:translateY(90px) rotate(2.6deg)}}
+/* A smaller tilt on phones, so no corner sticks out past the edge */
+@keyframes lay{from{transform:translateY(90px) rotate(var(--tilt,2.6deg))}}
+@media (max-width:30rem){:root{--tilt:1deg}}
 @keyframes rise{from{opacity:.15;transform:translateY(46px)}}
 @keyframes drift{from{transform:translateY(calc(var(--far,30px)))}to{transform:translateY(calc(var(--far,30px)*-1))}}
 
