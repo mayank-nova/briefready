@@ -1,4 +1,4 @@
-/* BriefReady's checker. Plain rules, no network. Every quote is cut straight out of the client's text:
+/* BriefReady's checker. Plain rules, plus our own small model (model.js) on the check page. No network. Every quote is cut straight out of the client's text:
    source.slice(start, end) === quote, always. Anything the client did not say stays "To be confirmed". */
 
 export const TBC = "To be confirmed";
@@ -7,6 +7,14 @@ export const MAX = 6000;
 
 const NAMES = { goal: "Goal", deadline: "Deadline", features: "Features", content: "Content", pages: "Pages", budget: "Budget", revisions: "Revisions", signoff: "Sign-off" };
 export const FIELD_IDS = Object.keys(NAMES);
+
+/* The check page hands in our model here. The other pages only show samples, so they do not load it.
+   The model fills gaps the word rules leave and can add a doubt. It never confirms a number, a date or who supplies what.
+   The limits were chosen on test set 1 only: about this detail, sure enough to confirm, and too unsure to stay confirmed. */
+let model = null; const TOPIC = 0.5, SURE = 0.8, DOUBT = 0.2;
+export const useModel = (read) => { model = read; };
+const FILLS = [["deadline", "deadline", "There is no exact date."], ["budget", "budget", "There is no exact amount."], ["pages", "pages", "There is no exact number."], ["content", "content", "Check who supplies what."], ["approver", "signoff"], ["done", "done"], ["design", "design"]];
+const UNSETTLED = "It does not sound settled yet.", MORE_NAMES = { done: "What counts as finished", design: "Design" };
 
 const N = "\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty";
 const MONTH = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
@@ -95,7 +103,7 @@ export function analyze(raw, source = 0) {
   for (const id of bad) { const g = cs.filter((c) => c.sentence === id); warnings.push({ start: g[0].start, end: g.at(-1).end, quote: text.slice(g[0].start, g.at(-1).end) }); }
   const ok = cs.filter((c) => !bad.has(c.sentence));
 
-  const set = (id, s, c, why, vague = [], extra = {}) => { items[id] = { id, name: extra.name || NAMES[id], s, val: extra.val || tidy(c.text), quote: c.text, start: c.start, end: c.end, source, why, vague, ...extra }; };
+  const set = (id, s, c, why, vague = [], extra = {}) => { items[id] = { id, name: extra.name || NAMES[id] || MORE_NAMES[id], s, val: extra.val || tidy(c.text), quote: c.text, start: c.start, end: c.end, source, why, vague, ...extra }; };
   /* "Add a blog, if the budget stretches": the condition is its own clause but still belongs to the request beside it. */
   const hedged = (c) => { const i = cs.findIndex((x) => x.start <= c.start && x.end >= c.end), near = i < 0 ? [] : [cs[i - 1], cs[i + 1]].filter((x) => x && x.sentence === c.sentence && /^\W*(?:only |but only )?if\b/i.test(x.text));
     return [c, ...near].flatMap((x) => marks(x, HEDGE)).sort((a, b) => a.start - b.start); };
@@ -106,6 +114,8 @@ export function analyze(raw, source = 0) {
   const doubt = (id, c) => { const x = items[id]; if (!x || x.s !== "yes") return;
     const why = old(c) ? "This sounds like the past or another project, so check it." : asked(c) && !(id === "deadline" && POLITE.test(c.text)) ? "They asked this as a question, so it is not settled." : id === "deadline" && /\b(?:not|no|never|cannot|can't|won't|don't)\b/i.test(c.text) ? "This rules a date out. It does not set one." : "";
     if (why) Object.assign(x, { s: "maybe", why }); };
+
+  const heard = new Map(model ? ok.map((c) => [c, model(c.text)]) : []), firmness = (c) => heard.get(c)?.firm ?? 1, about = (c, slot) => heard.get(c)?.[slot] ?? 0;
 
   /* Goal */
   const goals = ok.filter((c) => PROJECT.test(c.text) && !NEVER.test(c.text) && !(asked(c) && !POLITE.test(c.text))), goal = goals.find((c) => WANT.test(c.text)) || goals.find((c) => / for /.test(c.text));
@@ -126,11 +136,14 @@ export function analyze(raw, source = 0) {
 
   /* Features: clear asks, maybes and things ruled out are kept apart */
   const feats = ok.filter((c) => FEATURE.test(c.text.replace(/\S+@\S+/g, "")) && c !== goal && !old(c) && !(MONEY.test(c.text) && !/\b(checkout|payments?)\b/i.test(c.text)) && !(ASSET.logo.test(c.text) && !/\b(book|form|checkout)/i.test(c.text)));
+  const extra = new Set(ok.filter((c) => !feats.includes(c) && c !== goal && !old(c) && about(c, "features") >= TOPIC));
+  if (extra.size) feats.splice(0, feats.length, ...[...feats, ...extra].sort((a, b) => a.start - b.start));
   if (goal && find(/\b(?:with|that has|including)\s+(.+)$/i, goal.text) && FEATURE.test(find(/\b(?:with|that has|including)\s+(.+)$/i, goal.text)[1])) {
     const m = find(/\b(?:with|that has|including)\s+(.+)$/i, goal.text), at = goal.start + m.index + m[0].length - m[1].length; feats.unshift({ start: at, end: goal.end, text: text.slice(at, goal.end), sentence: goal.sentence });
   }
-  const isOut = (c) => { const n = find(NEVER, c.text), f = find(FEATURE, c.text); return n && f && n.index < f.index; };
-  const open = (c) => hedged(c).length || (asked(c) && !POLITE.test(c.text)), softWhy = (c) => (hedged(c).length ? `They said ${quoteList(hedged(c))}, so it is not agreed yet.` : "They asked this as a question, so it is not agreed yet.");
+  const isOut = (c) => { const n = find(NEVER, c.text), f = find(FEATURE, c.text); return n && (f ? n.index < f.index : extra.has(c) && n.index < 12); };
+  const question = (c) => asked(c) && !POLITE.test(c.text), open = (c) => hedged(c).length || question(c) || firmness(c) < (extra.has(c) ? SURE : isOut(c) ? 0 : DOUBT);
+  const softWhy = (c) => (hedged(c).length ? `They said ${quoteList(hedged(c))}, so it is not agreed yet.` : question(c) ? "They asked this as a question, so it is not agreed yet." : UNSETTLED);
   const out = feats.filter((c) => isOut(c) && !open(c)), soft = feats.filter((c) => !out.includes(c) && open(c)), firm = feats.filter((c) => !out.includes(c) && !soft.includes(c));
   const join = (list) => ({ val: list.map((c) => tidy(c.text)).join("; "), more: list.slice(1).map((c) => ({ quote: c.text, start: c.start, end: c.end })) });
   if (firm.length) set("features", "yes", firm[0], "A plain request with no maybe in it.", [], join(firm));
@@ -155,7 +168,8 @@ export function analyze(raw, source = 0) {
   /* Budget */
   const cash = pick(MONEY), talk = ok.find((c) => CHEAP.test(c.text) || (/\b(budget|pricing|cost)\b/i.test(c.text) && !/\bif\b/i.test(c.text)));
   if (cash) { const m = find(MONEY, cash.text), h = marks(cash, ABOUT).concat(hedged(cash)), range = cash.text.slice(m.index).match(/^[^.!?]*?(?:-|–|to)\s?[₹$€£]?\s?\d[\d,.]*\s?(?:k|lakhs?)?(?:\s?(?:rupees|dollars|euros|pounds|usd|inr|eur|gbp)\b)?/i);
-    set("budget", h.length ? "maybe" : "yes", cash, h.length ? `They said ${quoteList(h)}, so it is not a firm number.` : "The client gave an amount.", h, { val: range && range[0].length < 40 ? range[0].replace(/[\s.,]+$/, "") : m[0].trim() }); doubt("budget", cash); }
+    const between = /^[₹$€£]?\s?\d[\d,.]*\s?(?:k|lakhs?)?\s?(?:-|–|to)\s?[₹$€£]?\s?\d/i.test(cash.text.slice(m.index));
+    set("budget", h.length || between ? "maybe" : "yes", cash, h.length ? `They said ${quoteList(h)}, so it is not a firm number.` : between ? "This is a range, not one amount." : "The client gave an amount.", h, { val: range && range[0].length < 40 ? range[0].replace(/[\s.,]+$/, "") : m[0].trim() }); doubt("budget", cash); }
   else if (talk) set("budget", "maybe", talk, "They mention money but give no number.", marks(talk, CHEAP));
 
   /* Revisions */
@@ -168,6 +182,15 @@ export function analyze(raw, source = 0) {
   const ap = ok.find((c) => APPROVE.test(c.text));
   if (ap) { const h = hedged(ap), many = GROUP.test(ap.text), who = PERSON.test(ap.text); set("signoff", h.length || many || !who ? "maybe" : "yes", ap, many ? "More than one person. Ask for one name." : h.length ? `They said ${quoteList(h)}, so check who decides.` : who ? "The client named who decides." : "It does not say who decides.", h); doubt("signoff", ap); }
 
+  /* What only our model noticed, and what it doubts */
+  const found = Object.values(items);
+  if (items.features && feats.every((c) => extra.has(c))) items.features.model = true;
+  for (const x of found) if (x.s === "yes" && !["goal", "features", "excluded", "revisions", "pages", "budget"].includes(x.id)) { const c = ok.find((y) => y.start === x.start && y.end === x.end); if (c && firmness(c) < DOUBT) Object.assign(x, { s: "maybe", why: UNSETTLED }); }
+  for (const [slot, id, lacking] of FILLS) { if (items[id]) continue;
+    const c = ok.filter((y) => y !== goal && about(y, slot) >= TOPIC).sort((a, b) => about(b, slot) - about(a, slot))[0]; if (!c) continue;
+    const sure = !lacking && firmness(c) >= SURE && !hedged(c).length && !asked(c) && !old(c) && (id !== "signoff" || (PERSON.test(c.text) && !GROUP.test(c.text)));
+    set(id, sure ? "yes" : "maybe", c, sure ? "The client said this plainly." : lacking || UNSETTLED, hedged(c), { model: true }); }
+
   const contacts = [...all(/(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, text).map((m) => ({ type: "email", m })), ...all(/(?<![\w.])\+?\d[\d ()-]{8,}\d(?!\w)/g, text).filter((m) => { const d = m[0].replace(/\D/g, ""); return d.length >= 10 && d.length <= 15; }).map((m) => ({ type: "phone", m }))]
     .map(({ type, m }) => ({ type, text: m[0], start: m.index, end: m.index + m[0].length, source }));
   const cut = (x) => raw.slice(x.start, x.end);
@@ -175,7 +198,7 @@ export function analyze(raw, source = 0) {
   return { items, warnings, contacts, found: Object.keys(items).length };
 }
 
-const topics = (x) => [x, ...(x.more || [])].flatMap((c) => all(FEATURE, c.quote)).map((m) => m[0].toLowerCase().split(/\s+/).at(-1).replace(/s$/, ""));
+const topics = (x) => [x, ...(x.more || [])].flatMap((c) => { const known = all(FEATURE, c.quote).map((m) => m[0]); return known.length || !x.model ? known : c.quote.match(/\p{L}{5,}/gu) || []; }).map((w) => w.toLowerCase().split(/\s+/).at(-1).replace(/s$/, ""));
 
 /* The whole brief is worked out again each time from the message, the replies and the person's own edits.
    The newest clear statement wins, the older one stays on record, and a person's edit always beats both. */
@@ -184,12 +207,14 @@ export function build(message, replies = [], edits = {}) {
   runs.forEach((r, i) => Object.values(r.items).forEach((x) => {
     const was = map[x.id];
     if (i && x.id === "goal" && was && was.s === "yes") return;
+    /* A guess by the model alone never replaces a clear answer. */
+    if (i && x.model && was && was.s === "yes") return;
     if (was && was.s === "yes" && x.s === "maybe") { map[x.id] = { ...was, note: `A later reply sounds less sure: “${x.quote}”` }; return; }
     /* A later yes or no settles an earlier maybe about the same thing. */
     if (i && map.extras && map.extras.source < i && (x.id === "excluded" || x.id === "features") && topics(x).some((t) => topics(map.extras).includes(t))) delete map.extras;
     map[x.id] = was ? { ...x, was: { val: was.val, quote: was.quote, start: was.start, end: was.end, source: was.source, s: was.s, was: was.was } } : x;
   }));
-  const ids = [...FIELD_IDS]; if (map.extras) ids.splice(3, 0, "extras"); if (map.excluded) ids.splice(3, 0, "excluded");
+  const ids = [...FIELD_IDS]; if (map.extras) ids.splice(3, 0, "extras"); if (map.excluded) ids.splice(3, 0, "excluded"); ids.push(...Object.keys(MORE_NAMES).filter((id) => map[id]));
   const items = ids.map((id) => {
     const auto = map[id] || { id, name: NAMES[id], s: "no", val: TBC, quote: null, why: MISSING[id], vague: [] }, e = edits[id];
     if (!e) return auto;
@@ -219,6 +244,7 @@ export function ask(items) {
     add("goal", by.goal.s === "no" ? "What do you need made, and who is it for?" : style.length ? `Can you share 2 or 3 examples that feel ${style[0].text.toLowerCase()} to you?` : "Who is this for, and what should it achieve?", `Goal is ${WORD[by.goal.s].toLowerCase()}`); }
   const soft = by.extras || (by.features?.s === "maybe" ? by.features : null);
   if (soft && soft.s === "maybe") add(soft.id, `You said “${soft.quote.replace(/[.!?]+$/, "")}”. Is that in or out for now?`, `${soft.name} ${soft.name.endsWith("s") ? "are" : "is"} unclear`);
+  for (const id of Object.keys(MORE_NAMES)) if (by[id]?.s === "maybe") add(id, `You said “${by[id].quote.replace(/[.!?]+$/, "")}”. ${ASK[id]}`, `${by[id].name} is unclear`);
   const biz = ["budget", "revisions", "signoff"].filter(open);
   if (biz.length) {
     const P = { budget: by.budget?.s === "maybe" ? "what is the most you can spend" : "what is your budget", revisions: "how many rounds of changes do you expect", signoff: "who gives the final sign-off" };

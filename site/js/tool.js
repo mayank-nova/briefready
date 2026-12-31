@@ -1,6 +1,6 @@
 /* The checker page. One state object is drawn as three views: Message, Brief and Questions.
    S.ai holds the backend's briefs when AI read the text. Without it the built-in rules do the whole check. */
-import * as M from "./motion.js"; import { build, mask, FIELD_IDS, SAMPLES, MAX, TBC, WORD, ASK } from "./check.js"; import { carry, foundAny, readAI, show as fromAI, toRules } from "./reader.js";
+import * as M from "./motion.js"; import { build, mask, FIELD_IDS, SAMPLES, MAX, TBC, WORD, ASK, useModel } from "./check.js"; import { read } from "./model.js"; import { carry, foundAny, readAI, show as fromAI, toRules } from "./reader.js";
 import { $, $$, esc, st, RING, CROSS, counts, rollCounts, questionList, watchLeads, press, settle, read, write } from "./ui.js";
 
 const NOW = "br-now", SAVED = "br-saved", AI = "br-ai", VIEWS = ["message", "brief", "questions"];
