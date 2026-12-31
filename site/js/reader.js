@@ -1,6 +1,6 @@
 /* Joins the page to the backend in /backend. It sends the text, then turns the backend's brief into the shape this page draws.
    history = one backend brief per text: [after the message, after reply 1, ...]. A person's edits are laid on top and never sent. */
-import { addMessage, editItem, SINGLE_SLOTS } from "./brief.js"; import { analyze, answer, ask, ASK, build, hedgeIn, styleIn, TBC, uncovered, WORD } from "./check.js";
+import { addMessage, editItem, isWebsite, SINGLE_SLOTS } from "./brief.js"; import { analyze, answer, ask, ASK, build, hedgeIn, styleIn, TBC, uncovered, WORD } from "./check.js";
 
 const SLOT = { features: ["features", "Features"], pages: ["pages", "Pages"], deadline: ["deadline", "Deadline"], budget: ["budget", "Budget"], content: ["content", "Content"], approver: ["signoff", "Sign-off"], done: ["done", "What counts as finished"], design: ["design", "Design"] };
 const STATUS = { confirmed: "yes", unclear: "maybe", missing: "no" };
@@ -113,6 +113,18 @@ function clashes(history, i, texts) {
 /* Sometimes the AI lists the project itself as a feature. Then the goal is known and the features are still to be asked for. */
 const isGoal = (x, goal) => x.kind === "features" && x.s === "maybe" && goal?.s === "yes" && x.source === goal.source && Math.min(x.end, goal.end) - Math.max(x.start, goal.start) >= (goal.end - goal.start) / 2;
 
+/* What nobody has mentioned yet, out of the logo, the text and the photos. "We will send all the content" covers everything. */
+const ALL_OF_IT = /\b(?:content|material|everything|data)\b/i, PART = { text: "writes the text", photos: "takes the photos" };
+function stillOpen(items, texts) {
+  const said = items.filter((i) => i.source && (i.slot === "content" || i.slot === "design")).map((i) => i.source.quote);
+  return !isWebsite(texts) || items.some((i) => i.slot === "content" && i.source && ALL_OF_IT.test(i.source.quote)) ? [] : uncovered(...said);
+}
+/* "We give the photos" is a firm answer, but the text is then still missing, so it gets a line of its own. */
+function rest(items, texts) {
+  const own = items.filter((i) => i.slot === "content"), lack = own.length && own.every((i) => i.status === "confirmed" && !i.editedByYou) ? stillOpen(items, texts).filter((k) => PART[k]) : []; if (!lack.length) return [];
+  const who = lack.map((k) => PART[k]).join(" and "); return [{ id: "rest", slot: "content", kind: "rest", name: lack.length > 1 ? "Text and photos" : cap(lack[0]), s: "no", val: TBC, why: `Nobody said who ${who}.`, ask: `Who ${who}?`, reasons: [], vague: [], quote: null }];
+}
+
 /* The backend has no place for the goal or for rounds of changes, so those two lines still come from the built-in rules. */
 export function show(history, texts, edits) {
   const base = history.at(-1), { brief, mine } = withEdits(base, edits), rules = build(texts[0], texts.slice(1), edits), rule = (id) => rules.items.find((x) => x.id === id), look = brief.items.find((i) => i.slot === "design");
@@ -124,14 +136,14 @@ export function show(history, texts, edits) {
     const x = { ...line(item, texts, history), latest: latest(base, item) }, clash = base.conflicts.find((c) => c.itemId === item.id), was = history.map((b) => b.items.find((i) => i.id === item.id)?.value).findLast((v) => v && v !== item.value);
     return { ...x, ...(clash && { clash: clash.newValue }), ...(was && { was: { val: was } }) };
   });
-  const goal = rule("goal").s === "no" ? [] : [rule("goal")], all = [...goal, ...items, rule("revisions")], num = (s) => all.filter((x) => x.s === s).length;
+  const goal = rule("goal").s === "no" ? [] : [rule("goal")], more = rest(brief.items, texts), at = items.findLastIndex((x) => x.slot === "content") + 1, all = [...goal, ...items.slice(0, at), ...more, ...items.slice(at), rule("revisions")], num = (s) => all.filter((x) => x.s === s).length;
   /* "Modern" is one doubt, not two: where the backend already asks about the look, the goal is not asked about again. */
   const extra = ask([...(brief.questions.some((q) => q.slot === "design") ? [] : goal), rule("revisions")]);
   const asked = brief.questions.map((q) => { const open = brief.items.find((i) => i.slot === q.slot && i.status !== "confirmed"), name = SLOT[q.slot][1];
     return { id: q.slot, q: items.some((x) => x.slot === q.slot && isGoal(x, rule("goal"))) ? ASK.features : curly(q.text), why: brief.conflicts.some((c) => c.slot === q.slot) ? `Two answers for ${low(name)}` : `${name} ${name === "Features" || name === "Pages" ? "are" : "is"} ${low(WORD[STATUS[open?.status] || "maybe"])}` }; });
-  const runs = texts.map((_, i) => { const own = rules.runs[i], mark = history[i].items.map((x) => line(x, texts, history)).filter((x) => x.source === i).map((x) => (isGoal(x, own.items.goal) ? { ...x, isGoal: true } : x)), odd = clashes(history, i, texts);
+  const runs = texts.map((_, i) => { const own = rules.runs[i], lack = stillOpen(history[i].items, texts), mark = history[i].items.map((x) => line(x, texts, history)).filter((x) => x.source === i).map((x) => (x.slot === "content" ? { ...x, lack } : x)).map((x) => (isGoal(x, own.items.goal) ? { ...x, isGoal: true } : x)), odd = clashes(history, i, texts);
     return { ...own, items: Object.fromEntries([...["goal", "revisions"].map((id) => own.items[id]).filter(Boolean), ...mark, ...odd].map((x) => [x.id, x])) }; });
   return { items: all, texts, runs, warnings: rules.warnings, contacts: rules.contacts, counts: { yes: num("yes"), maybe: num("maybe"), no: num("no") },
     forgot: [...history[0].items.filter((i) => i.status === "missing").map((i) => low(SLOT[i.slot][1])), ...(rules.runs[0].items.revisions ? [] : ["revisions"])],
-    questions: [...asked, ...extra].slice(0, 5).map((x, i) => ({ ...x, first: i < 3 })) };
+    questions: [...asked, ...more.map((x) => ({ id: x.id, q: x.ask, why: `${x.name} ${x.name.endsWith("s") ? "are" : "is"} missing` })), ...extra].slice(0, 5).map((x, i) => ({ ...x, first: i < 3 })) };
 }

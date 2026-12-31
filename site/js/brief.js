@@ -1,4 +1,21 @@
 /* Made by tests/bundle.mjs from backend/lib. Do not edit here. */
+// backend/lib/project.ts
+const SITE = /\b(?:web ?sites?|web ?pages?|web ?apps?|web ?shops?|site|pages?|e-?commerce|online (?:store|shop|booking|ordering)|portal|blog|wordpress|shopify|(?:need|want) an? (?:\w+ )?(?:shop|store))\b/i;
+const THING = "(?:logos?|reels?|videos?|posters?|flyers?|brochures?|banners?|packaging|illustrations?|business cards?|animations?|branding|brand identity|thumbnails?|apps?)";
+/** The thing has to be asked for. "We have our logo" is not a request for a logo. */
+const OTHER_WORK = new RegExp(`(?<!n[o'’]t )\\b(?:need|want|make|design|create|edit|build|looking for|require)\\b(?:(?!\\b(?:have|has|our|ready)\\b)[^.!?,;:–\\n]){0,40}\\b${THING}\\b(?! (?:is |are )?(?:ready|done|hai|already))|\\b${THING}\\b[^.!?\\n]{0,20}\\bchahiye\\b`, "i");
+/** False only when the client asks for something else and never mentions a website. */
+const isWebsite = (texts) => {
+	const all = texts.join("\n");
+	return SITE.test(all) || !OTHER_WORK.test(all);
+};
+const MONTH = "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*";
+const DAY = "\\d{1,2}(?:st|nd|rd|th)?";
+const EXACT_DATE = new RegExp(`\\b(?:${DAY}(?: of)? ${MONTH}|${MONTH}\\.? ${DAY}|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}[/.]\\d{1,2}[/.]\\d{2,4})\\b`, "i");
+/** "Launch on 15 March, but it can slip" has a date, so the question is whether it is fixed. */
+const hasExactDate = (text) => EXACT_DATE.test(text);
+/** "Like Nykaa" and "something like stripe.com" already name an example. */
+const namesExample = (text) => /\blike (?:the )?[A-Z]\w+|(?<![\w@.])[\w-]+\.(?:com|in|io|app|org|net|co|design|dev|studio)\b/.test(text);
 // backend/lib/types.ts
 const SLOTS = [
 	"features",
@@ -27,6 +44,13 @@ const ASK_MISSING = {
 	done: "What needs to be in place for you to call this finished?",
 	design: "Do you have a logo, brand colours, or any websites you like the look of?"
 };
+/** For a logo, a video or an app. */
+const ASK_OTHER_WORK = {
+	features: "What exactly should I make, and what must it include?",
+	deadline: "What date do you need this by?",
+	content: "Who will provide the text, photos or other material?",
+	design: "Do you have brand colours, or any examples you like the look of?"
+};
 const ASK_UNCLEAR = {
 	features: "is that definitely part of this project?",
 	pages: "how many pages should I plan for exactly?",
@@ -37,13 +61,15 @@ const ASK_UNCLEAR = {
 	done: "can you tell me exactly what that should include?",
 	design: "could you share one or two websites that have the look you want?"
 };
+const askUnclear = (slot, said, website) => slot === "deadline" && hasExactDate(said) ? "is that date fixed?" : slot === "design" && namesExample(said) ? "what do you like most about it?" : slot === "design" && !website ? "could you share one or two examples that have the look you want?" : ASK_UNCLEAR[slot];
 const short = (s) => s.length > 80 ? `${s.slice(0, 77).trimEnd()}...` : s;
 /** Adds a "missing" item for every slot with nothing in it, and removes stale ones. */
-function fillGaps(items) {
+function fillGaps(items, website = true) {
+	const slots = SLOTS.filter((s) => s !== "pages" || website);
 	const filled = new Set(items.filter((i) => i.status !== "missing").map((i) => i.slot));
-	const kept = items.filter((i) => i.status !== "missing" || i.locked || !filled.has(i.slot));
+	const kept = items.filter((i) => i.status !== "missing" || i.locked || !filled.has(i.slot) && slots.includes(i.slot));
 	const present = new Set(kept.map((i) => i.slot));
-	const gaps = SLOTS.filter((s) => !present.has(s)).map((slot) => ({
+	const gaps = slots.filter((s) => !present.has(s)).map((slot) => ({
 		id: `missing_${slot}`,
 		slot,
 		value: null,
@@ -57,7 +83,7 @@ function fillGaps(items) {
 	return [...kept, ...gaps].sort((a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot));
 }
 /** At most five questions, one per slot. Contradictions first, then the biggest blockers. */
-function writeQuestions({ items, conflicts }) {
+function writeQuestions({ items, conflicts }, website = true) {
 	const questions = [];
 	const asked = /* @__PURE__ */ new Set();
 	const ask = (slot, text) => {
@@ -72,7 +98,7 @@ function writeQuestions({ items, conflicts }) {
 	for (const slot of SLOTS) {
 		const open = items.find((i) => i.slot === slot && i.status !== "confirmed" && !i.locked);
 		if (!open) continue;
-		ask(slot, open.value === null ? ASK_MISSING[slot] : `You mentioned "${short(open.source?.quote ?? open.value)}": ${ASK_UNCLEAR[slot]}`);
+		ask(slot, open.value === null ? !website && ASK_OTHER_WORK[slot] || ASK_MISSING[slot] : `You mentioned "${short(open.source?.quote ?? open.value)}": ${askUnclear(slot, open.source?.quote ?? open.value, website)}`);
 	}
 	return questions.slice(0, 5);
 }
@@ -176,7 +202,7 @@ const HEDGE_RE = new RegExp(`(?<![\\w'])(?:${HEDGE})(?![\\w'])|\\d ?-?ish\\b`, "
 const HEDGE_ALONE_AFTER = new RegExp(`^\\s*[,(-]\\s*(${HEDGE})\\s*(?:[.,;!?)\\n]|$)`, "i");
 const HEDGE_ALONE_BEFORE = new RegExp(`(?:^|[.,;!?\\n])\\s*(${HEDGE})\\s*,\\s*$`, "i");
 const NEGATION_RE = /(?<![\w'])(?:no|not|without|never|none|except|excluding|instead of|skip|drop|avoid|remove|leave out|against|no longer|nahi|nahin|bina|cannot|(?:do|does|did|is|are|was|wo|ca|would|should)n'?t)(?![\w'])/i;
-const NOT_REALLY_NEGATION = /\b(?:(?:no|not)\s+(?:later|more|less|fewer|longer|only|just|problem)|not\s+(?:a|one)\s+(?:single\s+)?(?:day|page|rupee)|without\s+(?:fail|delay))\b/gi;
+const NOT_REALLY_NEGATION = /\b(?:(?:no|not)\s+(?:later|more|less|fewer|longer|only|just|problem)|not\s+(?:a|one)\s+(?:single\s+)?(?:day|page|rupee)|without\s+(?:fail|delay)|(?:can(?:no|')?t|can not|must not|should ?n[o']t|will not|won't|do(?:n't| not) want to)\s+(?:exceed|cross|(?:go|spend|pay|be)\s+(?:over|above|beyond|past|more than|higher than)))\b/gi;
 const NEGATION_AFTER = /\bnahin?\b|(?:not|n'?t|nahi|nahin)\s+(?:be\s+)?(?:needed|required|necessary|important|confirmed|final(?:ised|ized)?|decided|ready|chahiye)\b/i;
 const VAGUE_RE = /\b(?:modern|quick(?:ly)?|fast|soon|asap|urgent(?:ly)?|nice|clean|professional|simple|premium|cheap|affordable|reasonable|good|great|cool|attractive|unique|jaldi|accha|achha|sasta|user[- ]?friendly|high[- ]quality|eye[- ]?catching|stunning|beautiful|sleek|elegant|stand out|make it pop)\b/i;
 const VAGUE_AMOUNT_RE = /\b(?:few|some|several|couple|many|multiple|low|small|tight|flexible|kuch)\b/i;
@@ -203,6 +229,22 @@ function whatIsMissing(slot, said) {
 }
 /** "I want a chatbot but I am not convinced" */
 const DOUBT_AFTER_BUT = /^[^.;!?]{0,40}?\b(?:but|lekin|magar)\b[^.;!?]*?\b(not (?:sure|convinced|certain|decided|final)|let'?s see|we'?ll see|depends|no budget)\b/i;
+/** A second thought right after the answer: "50k, ideally less", "1 March, but it can slip", "2 lakh. We can stretch a bit". */
+const SOFTER_AFTER = /^[^.;!?\d]{0,24}?[,(-]\s*(?:but |and )?(hopefully|ideally|preferably)\b/i;
+const NEGOTIABLE = /^\s*(?:[,(-]\s*)?(?:but |and |though )?(?:(?:it'?s|that'?s|is|a|bit|little|somewhat|quite|slightly) )*(flexible|negotiable)\b/i;
+const CAN = "(?:can|could|may|might)";
+const SLIPS = new RegExp(`^(?:[^.;!?]*?(?:[,(-]|\\b(?:but|and|though|lekin)\\b)\\s*(?:but |and )?(?:(?:it|this|that|we|the date) )?|[^.;!?]*[.;!]\\s*(?:but )?(?:it|this|that|the date) )(${CAN} (?:also )?(?:slip|shift|wait|move|be (?:later|pushed|moved|extended|delayed|flexible)))\\b`, "i");
+const STRETCHES = new RegExp(`^[^.;!?]*[.;!,(-]?\\s*(?:but |and |though )?(?:we|i|it) (${CAN} (?:also )?(?:stretch|increase (?:it|that|this|the budget)|spend more|go (?:a (?:bit|little) |slightly )?(?:higher|up|over|above|more)|be (?:more|less|higher|lower|negotiated)))\\b`, "i");
+/** "2 lakh, max 2.5 if it is really good" is two amounts. "50k, max 3 rounds" is one. */
+const SECOND_AMOUNT = /^[^.;!?\d]{0,12}[,(-]\s*(?:but |and |or )?(?:max(?:imum)?|at most|up ?to)\s+(?:rs\.? ?|inr ?|[$₹€£] ?)?\d[\d,.]*\s*(?:k|lakhs?|lacs?|crores?)?\b(?!\s*(?:pages?|rounds?|revisions?|changes|days?|weeks?|months?|products?|people|users?))/i;
+const ANSWERS = [
+	"deadline",
+	"budget",
+	"pages",
+	"content",
+	"approver"
+];
+const secondThought = (slot, rest) => !ANSWERS.includes(slot) ? void 0 : rest.match(SOFTER_AFTER)?.[1] ?? (slot === "deadline" ? rest.match(SLIPS)?.[1] : void 0) ?? (slot === "budget" ? rest.match(STRETCHES)?.[1] : void 0) ?? (slot === "deadline" || slot === "budget" ? rest.match(NEGOTIABLE)?.[1] : void 0);
 const NO_ANSWER_RE = /\b(?:no|not|without|don'?t|haven'?t|hasn'?t|nahi|koi)\b.*\b(?:date|deadline|budget|limit|idea|figure|number|fixed|set|decided|decide|final|sure)\b|\b(?:date|deadline|budget)\b.*\bnahi\b|\b(?:to be|will be|yet to|need to|still) (?:be )?(?:discuss|decide|agree|confirm|final)/i;
 /** "and we need…" starts a fresh commitment, so an earlier "maybe" stops there. */
 const FRESH_START = /(?:\b(?:and|aur|so)\s+|:\s*)(?=(?:we|i|it|please|pls|must|need|want|have|let)\b)/gi;
@@ -274,7 +316,7 @@ function guard({ slot, value, message, start, end, context }) {
 	const before = lead.slice(lastEnd(FRESH_START, lead));
 	const after = text.slice(end, clauseEnd).split(/\s(?:and|aur)\s/i)[0];
 	const restOfText = clauseText.slice(end);
-	const hedge = (before + quote).match(HEDGE_RE)?.[0] ?? after.match(HEDGE_RE)?.[0] ?? text.slice(end, clauseEnd).match(/\band see$/i)?.[0] ?? restOfText.match(HEDGE_ALONE_AFTER)?.[1] ?? restOfText.match(DOUBT_AFTER_BUT)?.[1] ?? clauseText.slice(0, clauseStart).match(HEDGE_ALONE_BEFORE)?.[1];
+	const hedge = (before + quote).match(HEDGE_RE)?.[0] ?? after.match(HEDGE_RE)?.[0] ?? text.slice(end, clauseEnd).match(/\band see$/i)?.[0] ?? restOfText.match(HEDGE_ALONE_AFTER)?.[1] ?? restOfText.match(DOUBT_AFTER_BUT)?.[1] ?? clauseText.slice(0, clauseStart).match(HEDGE_ALONE_BEFORE)?.[1] ?? secondThought(slot, restOfText);
 	const namesASite = slot === "design" && /^something like$/i.test(hedge ?? "") && SITE_RE.test(quote);
 	if (hedge && !namesASite) reasons.push(`unsure word: "${hedge.trim()}"`);
 	const valueSaysNo = NEGATION_RE.test(normalize(value));
@@ -295,7 +337,7 @@ function guard({ slot, value, message, start, end, context }) {
 	if (slot === "pages" || slot === "budget") {
 		const joined = /\d\s*(?:k|lakhs?)?\s*(?:-|to|or|ya|se)\s*(?:rs\.?|[$₹€£])?\s*\d/i;
 		const wholeClause = text.slice(clauseStart, clauseEnd);
-		if (joined.test(wholeClause) || /^\s*[,(-]?\s*(?:or|ya|maybe|perhaps|possibly|may be|shayad|up to)\s+(?:even\s+)?(?:rs\.?|[$₹€£])?\s*\d/i.test(text.slice(end)) || /^[^.;!?]{0,20}\b(?:could|might|may) be (?:fewer|more|less)\b/i.test(text.slice(end))) reasons.push("the client gave more than one number");
+		if (joined.test(wholeClause) || /^\s*[,(-]?\s*(?:or|ya|maybe|perhaps|possibly|may be|shayad|up to)\s+(?:even\s+)?(?:rs\.?|[$₹€£])?\s*\d/i.test(text.slice(end)) || slot === "budget" && SECOND_AMOUNT.test(text.slice(end)) || /^[^.;!?]{0,20}\b(?:could|might|may) be (?:fewer|more|less)\b/i.test(text.slice(end))) reasons.push("the client gave more than one number");
 	}
 	if (slot !== "features" && slot !== "design" && !/\d/.test(quote) && NO_ANSWER_RE.test(clean(quote))) reasons.push("the client has not decided this yet");
 	const support = YES_RE.test(quote) && context ? `${quote} ${context}` : quote;
@@ -315,6 +357,8 @@ function guard({ slot, value, message, start, end, context }) {
 const MAX_USES = 40;
 /** Keeps a brief inside the limits in schema.ts, so a reply can always be added. */
 const MAX_FACTS = 150;
+/** "Two rounds of changes is fine" limits the changes. It does not say what counts as finished. */
+const onlyRounds = (fact) => fact.slot === "done" && /\b(?:rounds?|revisions?)\b/i.test(fact.quote) && !/\b(?:live|work(?:s|ing)?|test(?:s|ed)?|launch(?:ed)?|ready|finished|complete[d]?|approve[sd]?)\b/i.test(fact.quote);
 const tidy = (s) => normalize(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 function sameValue(slot, a, b) {
 	if (tidy(a) === tidy(b)) return true;
@@ -367,7 +411,7 @@ function addMessage(current, text, facts) {
 	let conflicts = [...current?.conflicts ?? []];
 	let nextId = 1 + Math.max(0, ...items.map((i) => Number(/^i(\d+)$/.exec(i.id)?.[1] ?? 0)));
 	for (const fact of facts.slice(0, MAX_FACTS)) {
-		if (!fact.value.trim()) continue;
+		if (!fact.value.trim() || onlyRounds(fact)) continue;
 		const linked = items.find((i) => i.id === fact.relatesTo && i.slot === fact.slot);
 		const question = current?.questions.find((q) => q.slot === fact.slot)?.text;
 		const context = [linked?.value, question].filter(Boolean).join(" ") || void 0;
@@ -430,7 +474,8 @@ function addMessage(current, text, facts) {
 }
 /** Recalculates the gaps and questions. Call it after any change to the items. */
 function refresh(brief) {
-	const items = fillGaps(brief.items);
+	const website = isWebsite(brief.messages.map((m) => m.text));
+	const items = fillGaps(brief.items, website);
 	const conflicts = brief.conflicts.filter((c) => items.some((i) => i.id === c.itemId));
 	return {
 		...brief,
@@ -439,7 +484,7 @@ function refresh(brief) {
 		questions: writeQuestions({
 			items,
 			conflicts
-		})
+		}, website)
 	};
 }
 // backend/lib/brief.ts
@@ -462,4 +507,4 @@ function editItem(brief, id, value) {
 		} : i)
 	});
 }
-export { SINGLE_SLOTS, addMessage, editItem };
+export { SINGLE_SLOTS, addMessage, editItem, hasExactDate, isWebsite, namesExample };

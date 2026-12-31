@@ -18,7 +18,7 @@ test("the note says what is wrong when the circled word does not", () => { const
   const m = "Maybe a blog"; assert.equal(unclear({ id: "i2", kind: "features", s: "maybe", start: 0, end: 12, quote: m, vague: [{ start: 0, end: 5 }], reasons: ["an idea for later"] }, m).say, "Is this in or out?");
 });
 test("a less sure reply does not hide the firm answer you already have", () => { const t = "Maybe launch by Friday instead.", x = analyze(t, 1).items.deadline;
-  assert.equal(unclear(x, t, "1 March 2027").say, "You already have “1 March 2027”. Ask if that changed."); });
+  assert.equal(unclear(x, t, { kept: "1 March 2027" }).say, "You already have “1 March 2027”. Ask if that changed."); });
 test("a clear detail gets a plain note, and a reply says what changed", () => { const x = { id: "pages", s: "yes", val: "5 pages", quote: "5 pages" }, f = { id: "features", s: "yes", val: "A gallery", quote: "Add a gallery" }, seen = new Set();
   assert.equal(clear(x), "Clear. That is the page count."); assert.equal(clear(x, { was: "Around 5" }), "Clear now. It was “Around 5”."); assert.equal(clear(x, { forgot: true }), "Clear now. This was missing.");
   assert.equal(clear(f, { seen }), "Clear. This goes in the brief."); assert.equal(clear(f, { seen }), "Clear. This goes in too."); assert.equal(clear({ id: "excluded", s: "yes", val: "No blog", quote: "No blog" }), "Clear. This stays out.");
@@ -49,3 +49,29 @@ test("a date for sending photos, a quote or a call is not the launch date", () =
   assert.equal(due("The site must be live by Friday."), "maybe");
   const b = build("We need a site for our shop.", ["It must be live on 1 March 2027.", "I will send the photos by Friday."]); assert.equal(item(b, "deadline").s, "yes"); assert.equal(b.runs[2].items.deadline, undefined);
 });
+
+test("the notes fit the work and the words", () => { const u = (kind, t, q, vague, reasons = [], o) => { const start = t.indexOf(q), v = vague ? t.indexOf(vague) : start, x = { id: "i1", kind, s: "maybe", start, end: start + q.length, quote: q, vague: [{ start: v, end: v + (vague || q).length }], reasons }, { echo, say } = unclear(x, t, o); return `${echo} ${say}`.trim(); };
+  assert.equal(u("deadline", "We print cups on 20 February 2027.", "20 February 2027", "", ["a second AI thinks the client may not have settled this"]), "20 February 2027? Is this date fixed?");
+  assert.equal(u("deadline", "Launch on 15 March 2027 but it can slip", "Launch on 15 March 2027", "", ["also said: “it can slip”"]), "15 March 2027? They also said “it can slip”. Is this date fixed?");
+  assert.equal(u("deadline", "Opens 1 April so it has to be up before that.", "it has to be up before that"), "Before that? Which date exactly?");
+  assert.equal(u("design", "Something minimal but warm", "Something minimal but warm", "", ["vague design preference"], { website: false }), "Minimal how? Ask for 2 or 3 examples they like.");
+  assert.equal(u("design", "A store like Nykaa but for pet food", "like Nykaa but for pet food"), "Like Nykaa? What do they like most about it?");
+  assert.equal(u("signoff", "My business partner Dev decides on design", "My business partner Dev decides on design"), "Partner Dev? Who has the final say?");
+  assert.equal(u("pages", "we do not need that many", "we do not need that many", "many", ["exact number of pages not specified"]), "Many? How many exactly?");
+  const f = { id: "i2", kind: "features", s: "yes", quote: "wishlist", val: "Wishlist" }, c = { id: "i3", kind: "content", s: "yes", quote: "we give photos", val: "We give photos" };
+  assert.equal(clear(f, { group: 6 }), "Clear. These 6 go in the brief."); assert.equal(clear(f, { group: 5, forgot: true }), "Clear now. These 5 were missing."); assert.equal(clear(c, { lack: ["text"] }), "Clear. Still ask who writes the text."); assert.equal(clear(c, { part: true }), "Clear. That part is settled.");
+});
+test("a logo or a video is never asked for a page count, also without the AI", () => { for (const t of ["I need a logo for my new coffee brand.", "Need 6 short reels for our gym edited every month."]) { const b = build(t); assert.equal(item(b, "pages"), undefined, t); assert.doesNotMatch(b.questions.map((q) => q.q).join(" "), /pages/); }
+  assert.equal(item(build("We need a website and a logo."), "pages").s, "no"); assert.equal(item(build("I need a logo for my cafe.", [], { pages: { val: "2 pages" } }), "pages").val, "2 pages"); });
+test("without the AI, soft limits and common Hindi phrases are not taken as firm", () => { const s = (t, id) => analyze(t).items[id]?.s;
+  assert.equal(s("budget 30k ke aas paas. online payment hona chahiye.", "budget"), "maybe"); assert.equal(s("Budget 2 lakh, max 2.5 if it is really good.", "budget"), "maybe"); assert.equal(s("Launch on 15 March 2027 but it can slip a week or two.", "deadline"), "maybe");
+  assert.equal(s("We can't go over 1.5 lakh including GST.", "budget"), "yes"); assert.equal(s("holi se pehle chahiye", "deadline"), "maybe"); assert.equal(s("ek website banani hai apni dukaan ke liye", "goal") === undefined, false);
+  const call = "We can talk about money later. Regards, Sunita\n+91 98765 43210"; for (const x of Object.values(analyze(call).items)) assert.doesNotMatch(x.quote, /98765/); });
+test("without the AI, a second thought takes back a firm answer", () => { const s = (t, id) => analyze(t).items[id]?.s;
+  for (const [t, id] of [["Launch on 1 March 2027, hopefully.", "deadline"], ["Budget 50k, ideally less.", "budget"], ["Budget is 50k. We can stretch a bit.", "budget"], ["We have the logo and photos. Text will come from each department, hopefully by end of the month.", "content"]]) assert.equal(s(t, id), "maybe", t);
+  for (const [t, id] of [["Budget is 50k. Ideally the site feels calm.", "budget"], ["Launch on 1 March 2027. The blog can wait.", "deadline"], ["We need 5 pages, maybe a blog later.", "pages"]]) assert.equal(s(t, id), "yes", t);
+});
+test("every item in a must-have list is as firm as its start, but doubts in the list still count", () => {
+  const f = item(build("It must have online booking, a price list, reviews, coupons and a gallery."), "features"); assert.equal(f.s, "yes"); for (const w of [/price list/i, /reviews/i, /coupons/i]) assert.match(f.val, w);
+  const b = build("It must have booking, but the blog is optional, gallery."); assert.doesNotMatch(item(b, "features").val, /blog/i); assert.match(item(b, "extras").val, /blog/i);
+  assert.equal(item(b, "extras").val, "The blog"); assert.notEqual(item(build("We don't want to have a blog, reviews."), "features")?.s, "yes"); });

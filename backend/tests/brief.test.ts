@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { briefToText, deleteItem, editItem, questionsToText, setLocked } from "@/lib/brief";
+import { writeQuestions } from "@/lib/gaps";
 import { addMessage } from "@/lib/merge";
 import { buildSample } from "@/lib/sample";
 import type { Fact } from "@/lib/schema";
@@ -111,5 +112,37 @@ describe("edit, delete and copy", () => {
   it("shows a slot as missing again after its item is deleted", () => {
     const b = start("5 pages", fact("pages", "5 pages"));
     expect(get(deleteItem(b, get(b, "pages")[0].id), "pages")[0].status).toBe("missing");
+  });
+});
+
+describe("questions fit the work", () => {
+  const ask = (text: string, ...facts: Fact[]) => Object.fromEntries(start(text, ...facts).questions.map((q) => [q.slot, q.text]));
+  it.each(["I need a logo for my new coffee brand.", "Need 6 short reels for our gym edited every month", "We need an app for our delivery drivers", "ek logo chahiye"])(
+    "never asks for a page count: %s", (text) => {
+      const brief = start(text);
+      expect(get(brief, "pages")).toEqual([]);
+      expect(brief.questions.map((q) => q.text).join(" ")).not.toMatch(/pages|the site/);
+    });
+  it.each(["We need a website and a logo", "Let patients book online. We have our logo already", "We want online booking, our logo is ready", "I don't want a video"])(
+    "still asks a website client: %s", (text) => expect(get(start(text), "pages")[0].status).toBe("missing"));
+  it("asks for the page count again once a reply mentions a website", () => {
+    expect(get(addMessage(start("I need a logo for my cafe"), "We also want a website", []), "pages")[0].status).toBe("missing");
+  });
+  it("keeps a page count the client gave", () => {
+    const text = "Need a brochure, 8 pages";
+    expect(get(start(text, fact("pages", "8 pages")), "pages")[0].value).toBe("8 pages");
+  });
+  it("does not ask for a date that is already there", () => {
+    const text = "Launch on 15 March 2027 but it can slip";
+    expect(ask(text, fact("deadline", "Launch on 15 March 2027", { status: "unclear" })).deadline).toBe('You mentioned "Launch on 15 March 2027": is that date fixed?');
+    expect(ask("Live by next month", fact("deadline", "next month")).deadline).toMatch(/what exact date/);
+  });
+  it("asks what they like about a site they named", () => {
+    const items = start("A store like Nykaa but for pet food", fact("design", "like Nykaa but for pet food", { status: "unclear" })).items.filter((i) => i.slot === "design");
+    expect(writeQuestions({ items, conflicts: [] })[0].text).toBe('You mentioned "like Nykaa but for pet food": what do you like most about it?');
+  });
+  it("does not read rounds of changes as what counts as finished", () => {
+    expect(get(start("Two rounds of changes is fine", fact("done", "Two rounds of changes is fine")), "done")[0].status).toBe("missing");
+    expect(get(start("Done after two rounds and when booking works", fact("done", "Done after two rounds and when booking works")), "done")[0].value).toBeTruthy();
   });
 });

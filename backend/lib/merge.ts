@@ -3,6 +3,7 @@
 
 import { fillGaps, writeQuestions } from "./gaps";
 import { guard, numbersIn } from "./guard";
+import { isWebsite } from "./project";
 import type { Fact } from "./schema";
 import { SINGLE_SLOTS, type Brief, type Item, type Message, type Slot } from "./types";
 import { findQuote, normalize } from "./verify";
@@ -11,6 +12,10 @@ import { findQuote, normalize } from "./verify";
 const MAX_USES = 40;
 /** Keeps a brief inside the limits in schema.ts, so a reply can always be added. */
 const MAX_FACTS = 150;
+
+/** "Two rounds of changes is fine" limits the changes. It does not say what counts as finished. */
+const onlyRounds = (fact: Fact) =>
+  fact.slot === "done" && /\b(?:rounds?|revisions?)\b/i.test(fact.quote) && !/\b(?:live|work(?:s|ing)?|test(?:s|ed)?|launch(?:ed)?|ready|finished|complete[d]?|approve[sd]?)\b/i.test(fact.quote);
 
 const tidy = (s: string) =>
   normalize(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -69,7 +74,7 @@ export function addMessage(current: Brief | null, text: string, facts: Fact[]): 
   let nextId = 1 + Math.max(0, ...items.map((i) => Number(/^i(\d+)$/.exec(i.id)?.[1] ?? 0)));
 
   for (const fact of facts.slice(0, MAX_FACTS)) {
-    if (!fact.value.trim()) continue;
+    if (!fact.value.trim() || onlyRounds(fact)) continue;
     const linked = items.find((i) => i.id === fact.relatesTo && i.slot === fact.slot);
     const question = current?.questions.find((q) => q.slot === fact.slot)?.text;
     const context = [linked?.value, question].filter(Boolean).join(" ") || undefined;
@@ -140,7 +145,8 @@ export function addMessage(current: Brief | null, text: string, facts: Fact[]): 
 
 /** Recalculates the gaps and questions. Call it after any change to the items. */
 export function refresh(brief: Brief): Brief {
-  const items = fillGaps(brief.items);
+  const website = isWebsite(brief.messages.map((m) => m.text));
+  const items = fillGaps(brief.items, website);
   const conflicts = brief.conflicts.filter((c) => items.some((i) => i.id === c.itemId));
-  return { ...brief, items, conflicts, questions: writeQuestions({ items, conflicts }) };
+  return { ...brief, items, conflicts, questions: writeQuestions({ items, conflicts }, website) };
 }

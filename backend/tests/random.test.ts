@@ -3,6 +3,7 @@ import { editItem } from "@/lib/brief";
 import { numbersIn } from "@/lib/guard";
 import { addMessage } from "@/lib/merge";
 import { BriefSchema, type Fact } from "@/lib/schema";
+import { isWebsite } from "@/lib/project";
 import { SLOTS, type Brief } from "@/lib/types";
 
 /* Thousands of random messages with a careless AI: it copies badly, invents things and calls everything confirmed.
@@ -57,7 +58,8 @@ describe("promises that hold for any input", () => {
           if (item.status === "missing") expect(item.value, saw()).toBeNull();
         }
         if (edited) expect(brief.items.find((i) => i.editedByYou)?.value, saw()).toBe("what I typed"); // your edit always wins
-        expect(SLOTS.every((s) => brief!.items.some((i) => i.slot === s)), saw()).toBe(true);
+        const site = isWebsite(brief!.messages.map((m) => m.text)); // only a website needs a page count
+        expect(SLOTS.every((s) => (s === "pages" && !site) || brief!.items.some((i) => i.slot === s)), saw()).toBe(true);
         expect(brief.questions.length, saw()).toBeLessThanOrEqual(5);
         expect(new Set(brief.questions.map((q) => q.slot)).size, saw()).toBe(brief.questions.length);
         expect(BriefSchema.safeParse(brief).success, saw()).toBe(true); // it can always take another reply

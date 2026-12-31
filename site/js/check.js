@@ -1,6 +1,8 @@
 /* BriefReady's checker. Plain rules, plus our own small model (model.js) on the check page. No network. Every quote is cut straight out of the client's text:
    source.slice(start, end) === quote, always. Anything the client did not say stays "To be confirmed". */
 
+import { isWebsite } from "./brief.js";
+
 export const TBC = "To be confirmed";
 export const WORD = { yes: "Confirmed", maybe: "Unclear", no: "Missing" };
 export const MAX = 6000;
@@ -20,26 +22,26 @@ const N = "\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|f
 const MONTH = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
 const rx = (s, f = "i") => new RegExp(s, f);
 
-const HEDGE = rx("\\b(maybe|perhaps|possibly|probably|might|ideally|hopefully|not sure|unsure|tentative(?:ly)?|thinking (?:of|about)|if possible|if we can|if (?:the |our )?(?:budget|time|money)[^.!?\\n]*?(?:allows?|stretches|permits)|if (?:we|you|i|there)(?:'s|’s| is|'ve|’ve)?[^.!?,\\n]{0,24}\\b(?:time|budget|money)|could(?! you)|would be nice|nice to have|or so|flexible|tbd|tbc|undecided)\\b", "gi");
-const ABOUT = rx("\\b(around|about|roughly|approx(?:imately)?\\.?|circa|or so|ish|ballpark)(?=\\W|$)|~", "gi");
+const HEDGE = rx("\\b(maybe|perhaps|possibly|probably|might|ideally|hopefully|not sure|unsure|tentative(?:ly)?|thinking (?:of|about)|if possible|if we can|if (?:the |our )?(?:budget|time|money)[^.!?\\n]*?(?:allows?|stretches|permits)|if (?:we|you|i|there)(?:'s|’s| is|'ve|’ve)?[^.!?,\\n]{0,24}\\b(?:time|budget|money)|could(?! you)|would be nice|nice to have|or so|flexible|tbd|tbc|undecided|shayad|ho sakta|pata nahin?|soch(?:te| rahe)|dekh(?:te|enge)|baad me(?:in)?|preferably|negotiable|optional(?:ly)?)\\b", "gi");
+const ABOUT = rx("\\b(around|about|roughly|approx(?:imately)?\\.?|circa|or so|ish|ballpark|aa?s ?paa?s|lagbhag|kareeb)(?=\\W|$)|~", "gi");
 const STYLE = rx("\\b(modern|sleek|clean|nice|simple|professional|premium|stylish|cool|fresh|minimal(?:ist)?|elegant|beautiful|amazing|good[- ]looking|user[- ]friendly|high[- ]quality)\\b", "gi");
 /* The first doubtful word, or word about looks, in a text. match() starts from the beginning, also with the g flag. */
 export const hedgeIn = (t) => t.match(HEDGE)?.[0], styleIn = (t) => t.match(STYLE)?.[0];
-const HURRY = rx("\\b(quickly|quick|asap|as soon as possible|soon|fast|urgent(?:ly)?|right away|immediately)\\b", "gi");
+const HURRY = rx("\\b(quickly|quick|asap|as soon as possible|soon|fast|urgent(?:ly)?|right away|immediately|jaldi)\\b", "gi");
 const ORDER = rx("\\b(ignore|disregard|forget)\\b[^.!?\\n]*\\b(previous|prior|above|earlier|rules?|instructions?|prompt)\\b|\\byou are now\\b|\\bsystem prompt\\b|\\bmark (?:everything|all|it) (?:as )?confirmed\\b", "i");
 const NEVER = rx("\\b(no need for|don'?t (?:need|want)|do not (?:need|want)|without|skip|not|no|leave out|exclude)\\b", "i");
 
-const PROJECT = rx("\\b(web ?sites?|web ?page|landing page|site|web ?shop|online (?:store|shop)|e-?commerce|app|platform|portal|dashboard|blog|logo|brand(?:ing)?|brochure|poster|campaign|video|redesign|newsletter)\\b", "i");
-const WANT = rx("\\b(need|want|looking for|would like|build|create|design|redesign|make|develop|set up|revamp|launch)\\b", "i");
-const FEATURE = rx("\\b(book(?:ing)?s?|appointments?|reservations?|checkout|payments?|pay online|stripe|paypal|razorpay|cart|contact form|forms?|log ?in|sign ?up|accounts?|search|maps?|gallery|newsletter|live chat|chat|whatsapp|cms|crm|hubspot|integrations?|multi-?lingual|languages|analytics|seo|(?:instagram|meta|facebook|google) ads|ads|delivery|pick-?up|online orders?|orders?|reviews|testimonials|calendar|filters?|uploads?|notifications?|wholesale|blog|wordpress|webflow|shopify|wix|menu)\\b", "i");
-const ASSET = { logo: rx("\\blogos?\\b", "i"), text: rx("\\b(copy(?:writing)?|wording|written content|(?:the|our|all|your|website) (?:text|content|words))\\b|\\btext\\b(?! (?:me|us|you|message))", "i"), photos: rx("\\b(photos?|images?|pictures|photography)\\b", "i") };
+const PROJECT = rx("\\b(web ?sites?|web ?page|landing page|site|web ?shop|online (?:store|shop)|e-?commerce|app|platform|portal|dashboard|blog|logo|brand(?:ing)?|brochure|poster|campaign|video|redesign|newsletter|reels?|flyer|packaging|illustrations?|animation)\\b", "i");
+const WANT = rx("\\b(need|want|looking for|would like|build|create|design|redesign|make|develop|set up|revamp|launch|chahiye|ban(?:ani|wani|wana|ana) (?:hai|he))\\b", "i");
+const FEATURE = rx("\\b(book(?:ing)?s?|appointments?|reservations?|checkout|payments?|pay online|stripe|paypal|razorpay|cart|contact form|forms?|log ?in|sign ?up|accounts?|search|maps?|gallery|newsletter|live chat|chat|whatsapp|cms|crm|hubspot|integrations?|multi-?lingual|languages|analytics|seo|(?:instagram|meta|facebook|google) ads|ads|delivery|pick-?up|online orders?|orders?|reviews|testimonials|calendar|filters?|uploads?|notifications?|wholesale|wishlists?|coupons?|loyalty (?:program(?:me)?|points|cards?)|price lists?|blog|wordpress|webflow|shopify|wix|menu)\\b", "i");
+const ASSET = { logo: rx("\\blogos?\\b", "i"), text: rx("\\b(copy(?:writing)?|wording|descriptions?|captions?|articles?|written content|(?:the|our|all|your|website) (?:text|content|words))\\b|\\btext\\b(?! (?:me|us|you|message))", "i"), photos: rx("\\b(photos?|images?|pictures|photography)\\b", "i") };
 /* "We do not have photos" names the photos, but nobody supplies them yet. */
 export const lacks = (t, asset) => { const m = find(asset, t); return !!m && /\b(?:no|not|don['’]?t|without|need|missing)\b[^.!?\n]{0,18}$/i.test(t.slice(0, m.index)); };
 export const uncovered = (...quotes) => Object.keys(ASSET).filter((k) => !quotes.some((q) => ASSET[k].test(q) && !lacks(q, ASSET[k])));
 /* Sites the client likes: "something like stripe.com", or just a few addresses. Their own address is not one of them. */
 const LIKED = (t) => !/@|\b(?:our|my|current|existing|domain|hosted|bought|integrat\w+|sync|connect)\b/i.test(t) && (/(?<![\w@.])[\w-]+\.(?:com|in|io|app|org|net|co|design|dev|studio)\b/i.test(t) || /^\W*(?:yes,? |maybe )?(?:something |sites? |websites? )?(?:like|similar to) (?:the )?[A-Z]\w+/.test(t)) && t.split(/\s+/).length < 13;
 const EXACT = rx(`\\b(?:\\d{1,2}(?:st|nd|rd|th)?(?: of)? (?:${MONTH})(?:,? \\d{4})?|(?:${MONTH})\\.? \\d{1,2}(?:st|nd|rd|th)?(?:,? \\d{4})?|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}[/.]\\d{1,2}[/.]\\d{2,4})\\b`, "i");
-const LOOSE = rx(`\\b(next|this|end of(?: the| this| next)?|early|mid|late)[ -](week|month|year|quarter|spring|summer|autumn|fall|winter|${MONTH})\\b|\\b(?:in|within) (?:${N}|a few|a couple of) (?:days?|weeks?|months?)\\b|\\b(?:before|by|in|until|around) (?:${MONTH}|easter|christmas|diwali|new year|eid|holi|black friday|the holidays|summer|spring|autumn|winter)\\b|\\b(?:festive|holiday|wedding|summer|winter) season\\b|\\b(?:tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b`, "i");
+const LOOSE = rx(`\\b(next|this|end of(?: the| this| next)?|early|mid|late)[ -](week|month|year|quarter|spring|summer|autumn|fall|winter|${MONTH})\\b|\\b(?:in|within) (?:${N}|a few|a couple of) (?:days?|weeks?|months?)\\b|\\b(?:before|by|in|until|around) (?:${MONTH}|easter|christmas|diwali|new year|eid|holi|black friday|the holidays|summer|spring|autumn|winter)\\b|\\b(?:holi|diwali|eid|christmas|navratri|new year|${MONTH}) (?:se|ke) pehle\\b|\\b(?:festive|holiday|wedding|summer|winter) season\\b|\\b(?:tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b`, "i");
 const DUE = rx("\\b(deadline|due|launch(?:es|ing)?|go(?:es)? live|be live|live (?:by|before|on|in)|deliver(?:ed)? by|ready by|opens?|opening)\\b", "i");
 /* "I will send the photos by Friday" and "Send me your quote by Monday" have a date, but not the site's date. */
 const SITE = rx("\\b(?:web ?sites?|site|web ?page|landing page|shop|store|app|platform|portal)\\b(?!(?:'s)? (?:text|content|copy|words|photos?|images?|pictures))", "i");
@@ -48,7 +50,8 @@ const TALK = rx("\\b(?:send|give|share|e?mail|get|need|want)\\b[^.!?]*\\b(?:quot
 const otherDate = (t) => !DUE.test(t.replace(/\b(?:ready|delivere?d?) by\b/gi, "")) && (TALK.test(t) || (HANDOVER.test(t) && !WANT.test(t) && !SITE.test(t) && Object.values(ASSET).some((re) => re.test(t))));
 const COUNT = rx(`\\b(${N})(?:\\s*(?:-|–|to|or)\\s*(${N}))?[ -](?:new |main |key |web ?)?(pages?|screens?|sections?|products?|items?|templates?|posts?|videos?)\\b`, "i");
 const SOMEPAGES = rx("\\b(a few|several|some|a couple of|many|lots of|multiple) (?:pages|screens|sections|products|items|templates|posts|videos)\\b", "i");
-const MONEY = rx("(?:₹|\\brs\\.?|\\binr|\\$|\\busd|€|\\beur|£|\\bgbp)\\s?\\d[\\d,.]*\\d*\\s?(?:k|l|lakhs?|m)?\\b|\\b\\d[\\d,.]*\\s?(?:rupees|dollars|euros|pounds|usd|inr|eur|gbp)\\b|(?<=\\b(?:budget|spend|pay|cost|price)\\b[^.!?\\n]{0,40})\\b\\d[\\d,.]*\\s?(?:k|lakhs?)?\\b(?! (?:pages?|rounds?|days?|weeks?|months?))", "i");
+const MONEY = rx("(?:₹|\\brs\\.?|\\binr|\\$|\\busd|€|\\beur|£|\\bgbp)\\s?\\d[\\d,.]*\\d*\\s?(?:k|l|lakhs?|m)?\\b|\\b\\d[\\d,.]*\\s?(?:lakhs?|lacs?|crores?)\\b|\\b\\d[\\d,.]*\\s?(?:rupees|dollars|euros|pounds|usd|inr|eur|gbp)\\b|(?<=\\b(?:budget|spend|pay|cost|price)\\b[^.!?\\n]{0,40})\\b\\d[\\d,.]*\\s?(?:k|lakhs?)?\\b(?! (?:pages?|rounds?|days?|weeks?|months?))", "i");
+const STRETCH = rx("\\b(?:we|i|it) (?:can|could|may|might) (?:also )?(?:stretch|increase (?:it|that|this|the budget)|spend more|go (?:a (?:bit|little) |slightly )?(?:higher|up|over|above|more)|be (?:more|less|higher|lower|negotiated))\\b", "gi");
 const CHEAP = rx("\\b(cheap|affordable|low[- ]cost|tight budget|small budget|low budget|reasonabl[ey] pric(?:e|ed))\\b", "i");
 const ROUNDS = rx(`\\b(${N})(?:\\s*(?:-|–|to|or)\\s*(${N}))? (?:rounds?|revisions?|sets? of (?:changes|edits)|iterations?)\\b`, "i");
 const CHANGES = rx("\\b(revisions?|rounds? of|iterations?|unlimited (?:changes|edits)|changes along the way)\\b", "i");
@@ -58,7 +61,7 @@ const NOBODY = "(?!(?:the|this|that|these|please|final|approval|every(?:one|body
 const PERSON = rx("(?:^|\\s)(I|I'll|I'm|I am|me|" + NOBODY + "[a-z]{3,}(?= (?:will|has|is|and|must|should|can|needs|approves?|signs?|makes?|gives?|decides?|gets))|by " + NOBODY + "[a-z]{3,}|my (?:boss|partner|wife|husband|manager|director|sister|brother|mother|father|mom|mum|dad|son|daughter)|(?:[Oo]ur|[Tt]he) (?:founder|ceo|owner|manager|director|head of \\w+))(?=\\W|$)");
 const GROUP = rx("\\b(we all|everyone|the (?:whole )?team|the board|partners|committee)\\b", "i");
 
-const SOFTDATE = rx("\\b(?:not (?:a |an )?(?:hard|fixed|firm|strict) (?:deadline|date)|no (?:hard|fixed|firm|strict|real) (?:deadline|date)|soft (?:deadline|date|launch))\\b", "gi");
+const SOFTDATE = rx("\\b(?:not (?:a |an )?(?:hard|fixed|firm|strict) (?:deadline|date)|no (?:hard|fixed|firm|strict|real) (?:deadline|date)|soft (?:deadline|date|launch)|(?:it|this|that|the date|we|but|though) (?:can|could|may|might) (?:also )?(?:slip|shift|wait|move|be (?:later|pushed|moved|extended|delayed|flexible)))\\b", "gi");
 const OLD = rx("\\b(last (?:time|year|month)|previous(?:ly)?|used to|(?:old|current|existing) (?:web ?)?(?:site|shop|store|app|page)|competitors?|cost (?:us|me)|had|paid|took|launched)\\b", "i");
 const POLITE = rx("\\b(can|could|would|will) (?:you|u|it|we|i|they|people|users|visitors|customers|clients|patients|guests|members)\\b|\\bplease\\b", "i");
 const PAGES_IS = rx("\\bpages?\\s*[:=]\\s*(\\d+)\\b", "i"), ROUNDS_IS = rx("\\b(?:revisions?|rounds?|changes)\\s*[:=]\\s*(\\d+)\\b", "i");
@@ -98,7 +101,7 @@ function tidy(t) {
   let v = t.replace(HEDGE, " ").replace(HURRY, " ").replace(/^\W+/, "")
     .replace(/^(?:(?:hi|hello|hey|thanks|thank you|actually|sorry|also|and|but|so|please|ok|okay)\b[ ,!.]*)+/i, "")
     .replace(/^(?:(?:we|i)(?:'re| are|'d| would| am|'m)?\s+(?:need|want|like|looking for|have|run|got)(?: to)?|let|keep it to|there (?:is|are)|it (?:is|'s)|can (?:you|u)|could (?:you|u))\s+/i, "").replace(/^it (?=live|ready|done|out|by|before)/i, "")
-    .replace(/\s+([,.!?])/g, "$1").replace(/\s{2,}/g, " ").replace(/[\s,;:.!?–—-]+$/, "").trim();
+    .replace(/\s+([,.!?])/g, "$1").replace(/\s{2,}/g, " ").replace(/[\s,;:.!?–—-]+$/, "").replace(/\s+(?:is|are)$/i, "").trim();
   if (v.length > 88) v = v.slice(0, 88).replace(/\s+\S*$/, "") + "…";
   return v ? v[0].toUpperCase() + v.slice(1) : t;
 }
@@ -120,6 +123,9 @@ export function analyze(raw, source = 0) {
   const hedged = (c) => { const i = cs.findIndex((x) => x.start <= c.start && x.end >= c.end), near = i < 0 ? [] : [cs[i - 1], cs[i + 1]].filter((x) => x && x.sentence === c.sentence && /^\W*(?:only |but only )?if\b/i.test(x.text));
     return [c, ...near].flatMap((x) => marks(x, HEDGE)).sort((a, b) => a.start - b.start); };
 
+  /* "Budget 50k, ideally less" and "live on 1 March, hopefully": the second thought belongs to the answer before it. */
+  const softer = (c) => { const x = cs[cs.findIndex((y) => y.start <= c.start && y.end >= c.end) + 1]; return hedged(c).concat(x?.sentence === c.sentence && /^\W*(?:but |and )?(?:(?:it'?s|a|bit|little|quite) )*(?:hopefully|ideally|preferably|flexible|negotiable)\b/i.test(x.text) ? marks(x, HEDGE) : []); };
+
   /* A real quote can still be about the past, or a question. Those are never confirmed. */
   const old = (c) => OLD.test(c.text), asked = (c) => /\?\W*$/.test(cs.filter((x) => x.sentence === c.sentence).at(-1)?.text || "");
   const pick = (re) => ok.find((c) => re.test(c.text) && !old(c)) || ok.find((c) => re.test(c.text));
@@ -136,13 +142,13 @@ export function analyze(raw, source = 0) {
     const v = marks(goal, STYLE, HURRY, HEDGE), style = marks(goal, STYLE);
     if (style.length) set("goal", "maybe", goal, `${quoteList(style)} can mean something different to everyone.`, v, label);
     else if (hedged(goal).length) set("goal", "maybe", goal, `They said ${quoteList(hedged(goal))}, so it is not decided yet.`, v, label);
-    else if (!/\b(for|our|my|to)\b/i.test(goal.text) || goal.text.split(/\s+/).length < 4) set("goal", "maybe", goal, "It does not say who this is for or what it should achieve.", v, label);
+    else if ((!/\b(for|our|my|to|apn[aei]|hamar[aei]|liye)\b/i.test(goal.text) && !/^\W*(?:but |and )?for\b/i.test(cs[cs.indexOf(goal) + 1]?.text || "")) || goal.text.split(/\s+/).length < 4) set("goal", "maybe", goal, "It does not say who this is for or what it should achieve.", v, label);
     else set("goal", "yes", goal, "A plain request with no maybe in it.", v, label);
   }
 
   /* Deadline: a real date beats a rough time, and a rough time beats "soon" */
   const days = ok.filter((c) => !otherDate(c.text)), dated = days.find((c) => EXACT.test(c.text) && !old(c)) || days.find((c) => EXACT.test(c.text)), rough = days.find((c) => LOOSE.test(c.text) && (DUE.test(c.text) || WANT.test(c.text) || /\b(by|before|until|within|need|start)\b/i.test(c.text) || hedged(c).length)) || days.find((c) => LOOSE.test(c.text)), rush = days.find((c) => find(HURRY, c.text));
-  if (dated) { const h = hedged(dated).concat(marks(dated, ABOUT), ok.flatMap((c) => marks(c, SOFTDATE))); set("deadline", h.length ? "maybe" : "yes", dated, h.length ? `They gave a date but also said ${quoteList(h)}.` : "The client gave an exact date.", h); doubt("deadline", dated); }
+  if (dated) { const h = softer(dated).concat(marks(dated, ABOUT), ok.flatMap((c) => marks(c, SOFTDATE))); set("deadline", h.length ? "maybe" : "yes", dated, h.length ? `They gave a date but also said ${quoteList(h)}.` : "The client gave an exact date.", h); doubt("deadline", dated); }
   else if (rough) { const m = find(LOOSE, rough.text), w = { start: rough.start + m.index, end: rough.start + m.index + m[0].length, text: m[0] }, h = hedged(rough), v = [...h, w].sort((a, b) => a.start - b.start); set("deadline", "maybe", rough, `${quoteList(v)} ${v.length > 1 ? "are" : "is"} not a date.`, v); }
   else if (rush) { const v = marks(rush, HURRY); set("deadline", "maybe", rush, `${quoteList(v)} is not a date.`, v, { val: v[0].text[0].toUpperCase() + v[0].text.slice(1) }); }
 
@@ -157,7 +163,9 @@ export function analyze(raw, source = 0) {
   /* The words to circle: the doubtful ones, or the whole sentence when only our model doubts it. */
   const whole = (c) => [{ start: c.start, end: c.end, text: c.text }], circle = (c) => (hedged(c).length || !model ? hedged(c) : whole(c));
   const isOut = (c) => { const n = find(NEVER, c.text), f = find(FEATURE, c.text); return n && (f ? n.index < f.index : extra.has(c) && n.index < 12); };
-  const question = (c) => asked(c) && !POLITE.test(c.text), open = (c) => hedged(c).length || question(c) || firmness(c) < (extra.has(c) ? SURE : isOut(c) ? 0 : DOUBT);
+  /* "It must have booking, a price list, reviews": every short item in the list is as firm as its start. */
+  const listed = (c) => { const x = cs[cs.indexOf(c) - 1]; return !!x && x.sentence === c.sentence && c.text.split(/\s+/).length <= 5 && !/^\W*but\b|\b(?:is|are|was|can|could|will|would|should|may|later|next|someday)\b/i.test(c.text) && !NEVER.test(c.text) && !hedged(x).length && !question(x) && ((/\b(?:must|need|want|should) (?:to )?(?:have|include)\b|\b(?:need|want) an? \b/i.test(x.text) && !NEVER.test(x.text) && firmness(x) >= DOUBT) || listed(x)); };
+  const question = (c) => asked(c) && !POLITE.test(c.text), open = (c) => hedged(c).length || question(c) || (!listed(c) && firmness(c) < (extra.has(c) ? SURE : isOut(c) ? 0 : DOUBT));
   const softWhy = (c) => (hedged(c).length ? `They said ${quoteList(hedged(c))}, so it is not agreed yet.` : question(c) ? "They asked this as a question, so it is not agreed yet." : UNSETTLED);
   const out = feats.filter((c) => isOut(c) && !open(c)), soft = feats.filter((c) => !out.includes(c) && open(c)), firm = feats.filter((c) => !out.includes(c) && !soft.includes(c));
   const join = (list) => ({ val: list.map((c) => tidy(c.text)).join("; "), own: tidy(list[0].text), more: list.slice(1).map((c) => ({ quote: c.text, start: c.start, end: c.end, val: tidy(c.text) })) });
@@ -169,22 +177,24 @@ export function analyze(raw, source = 0) {
   /* Content: who supplies the logo, the text and the photos */
   const assets = ok.filter((c) => c !== goal && Object.values(ASSET).some((r) => r.test(c.text)));
   if (assets.length) {
-    const have = Object.keys(ASSET).filter((k) => assets.some((c) => ASSET[k].test(c.text) && !lacks(c.text, ASSET[k]))), lack = Object.keys(ASSET).filter((k) => !have.includes(k)), h = assets.flatMap(hedged);
+    const have = Object.keys(ASSET).filter((k) => assets.some((c) => ASSET[k].test(c.text) && !lacks(c.text, ASSET[k]))), lack = Object.keys(ASSET).filter((k) => !have.includes(k)), h = assets.flatMap(softer);
     set("content", lack.length || h.length ? "maybe" : "yes", assets[0], lack.length ? `Nobody mentioned the ${listAnd(lack.map((k) => (k === "logo" ? "logo" : k)))}.` : h.length ? `They said ${quoteList(h)}, so check who supplies it.` : "Logo, text and photos are all covered.", h, { lack, ...join(assets) });
   }
 
   /* Pages */
   const said = pick(PAGES_IS), pg = pick(rx(COUNT.source.replace(/\|products.*$/, ")\\b"))) || pick(COUNT), few = ok.find((c) => SOMEPAGES.test(c.text));
   if (said) { const n = find(PAGES_IS, said.text)[1]; set("pages", "yes", said, "The client gave a number.", [], { val: `${n} ${n === "1" ? "page" : "pages"}` }); doubt("pages", said); }
-  else if (pg) { const m = find(COUNT, pg.text), other = !/^(page|screen|section)/i.test(m[3]), h = marks(pg, ABOUT).concat(hedged(pg)); const val = m[0][0].toUpperCase() + m[0].slice(1).replace(/-(?=page|screen|section)/, " "), plural = /^(1|one)\b/i.test(val) || /s$/.test(val) ? val : val + "s";
+  else if (pg) { const m = find(COUNT, pg.text), other = !/^(page|screen|section)/i.test(m[3]), h = marks(pg, ABOUT).concat(softer(pg)); const val = m[0][0].toUpperCase() + m[0].slice(1).replace(/-(?=page|screen|section)/, " "), plural = /^(1|one)\b/i.test(val) || /s$/.test(val) ? val : val + "s";
     set("pages", h.length || m[2] || other ? "maybe" : "yes", pg, other ? `That counts ${m[3].toLowerCase().replace(/s?$/, "s")}, not pages.` : h.length ? `They said ${quoteList(h)}, so the number can still move.` : m[2] ? "This is a range, not a number." : "The client gave a number.", h, { val: plural, other }); doubt("pages", pg); }
   else if (few) { const m = find(SOMEPAGES, few.text); set("pages", "maybe", few, `“${m[0].toLowerCase()}” is not a number.`, [{ start: few.start + m.index, end: few.start + m.index + m[0].length, text: m[0] }]); }
 
   /* Budget */
   const cash = pick(MONEY), talk = ok.find((c) => CHEAP.test(c.text) || (/\b(budget|pricing|cost)\b/i.test(c.text) && !/\bif\b/i.test(c.text)));
-  if (cash) { const m = find(MONEY, cash.text), h = marks(cash, ABOUT).concat(hedged(cash)), range = cash.text.slice(m.index).match(/^[^.!?]*?(?:-|–|to)\s?[₹$€£]?\s?\d[\d,.]*\s?(?:k|lakhs?)?(?:\s?(?:rupees|dollars|euros|pounds|usd|inr|eur|gbp)\b)?/i);
+  if (cash) { const m = find(MONEY, cash.text), h = marks(cash, ABOUT).concat(softer(cash), ok.flatMap((c) => marks(c, STRETCH))), range = cash.text.slice(m.index).match(/^[^.!?]*?(?:-|–|to)\s?[₹$€£]?\s?\d[\d,.]*\s?(?:k|lakhs?)?(?:\s?(?:rupees|dollars|euros|pounds|usd|inr|eur|gbp)\b)?/i);
     const between = /^[₹$€£]?\s?\d[\d,.]*\s?(?:k|lakhs?)?\s?(?:-|–|to)\s?[₹$€£]?\s?\d/i.test(cash.text.slice(m.index));
-    set("budget", h.length || between ? "maybe" : "yes", cash, h.length ? `They said ${quoteList(h)}, so it is not a firm number.` : between ? "This is a range, not one amount." : "The client gave an amount.", h, { val: range && range[0].length < 40 ? range[0].replace(/[\s.,]+$/, "") : m[0].trim() }); doubt("budget", cash); }
+    /* "2 lakh, max 2.5 if it is really good" is two amounts. */
+    const next = cs[cs.indexOf(cash) + 1], two = next?.sentence === cash.sentence && /^\W*(?:or |and |but )?(?:max(?:imum)?|up ?to|at most)\b[^.!?]*\d/i.test(next.text);
+    set("budget", h.length || between || two ? "maybe" : "yes", cash, h.length ? `They said ${quoteList(h)}, so it is not a firm number.` : two ? "They gave two amounts." : between ? "This is a range, not one amount." : "The client gave an amount.", h, { val: range && range[0].length < 40 ? range[0].replace(/[\s.,]+$/, "") : m[0].trim() }); doubt("budget", cash); }
   else if (talk) set("budget", "maybe", talk, "They mention money but give no number.", marks(talk, CHEAP));
 
   /* Revisions */
@@ -195,15 +205,15 @@ export function analyze(raw, source = 0) {
 
   /* Sign-off */
   const ap = ok.find((c) => APPROVE.test(c.text));
-  if (ap) { const h = hedged(ap), many = GROUP.test(ap.text), who = PERSON.test(ap.text); set("signoff", h.length || many || !who ? "maybe" : "yes", ap, many ? "More than one person. Ask for one name." : h.length ? `They said ${quoteList(h)}, so check who decides.` : who ? "The client named who decides." : "It does not say who decides.", h); doubt("signoff", ap); }
+  if (ap) { const h = softer(ap), many = GROUP.test(ap.text), who = PERSON.test(ap.text); set("signoff", h.length || many || !who ? "maybe" : "yes", ap, many ? "More than one person. Ask for one name." : h.length ? `They said ${quoteList(h)}, so check who decides.` : who ? "The client named who decides." : "It does not say who decides.", h); doubt("signoff", ap); }
 
   /* What only our model noticed, and what it doubts */
   const found = Object.values(items);
   if (items.features && feats.every((c) => extra.has(c))) items.features.model = true;
   for (const x of found) if (x.s === "yes" && !(liked && x.id === "design") && !["goal", "features", "excluded", "revisions", "pages", "budget"].includes(x.id)) { const c = ok.find((y) => y.start === x.start && y.end === x.end); if (c && firmness(c) < DOUBT) Object.assign(x, { s: "maybe", why: UNSETTLED, vague: whole(c) }); }
   for (const [slot, id, lacking] of FILLS) { if (items[id]) continue;
-    const c = ok.filter((y) => y !== goal && !(id === "deadline" && otherDate(y.text)) && about(y, slot) >= TOPIC).sort((a, b) => about(b, slot) - about(a, slot))[0]; if (!c) continue;
-    const sure = !lacking && firmness(c) >= SURE && !hedged(c).length && !asked(c) && !old(c) && (id !== "signoff" || (PERSON.test(c.text) && !GROUP.test(c.text)));
+    const c = ok.filter((y) => y !== goal && !/@|\+?\d[\d ()-]{8,}\d/.test(y.text) && !(id === "deadline" && otherDate(y.text)) && about(y, slot) >= TOPIC).sort((a, b) => about(b, slot) - about(a, slot))[0]; if (!c) continue;
+    const sure = !lacking && firmness(c) >= SURE && !softer(c).length && !asked(c) && !old(c) && (id !== "signoff" || (PERSON.test(c.text) && !GROUP.test(c.text)));
     set(id, sure ? "yes" : "maybe", c, sure ? "The client said this plainly." : lacking || UNSETTLED, sure ? [] : circle(c), { model: true }); }
 
   const contacts = [...all(/(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, text).map((m) => ({ type: "email", m })), ...all(/(?<![\w.])\+?\d[\d ()-]{8,}\d(?!\w)/g, text).filter((m) => { const d = m[0].replace(/\D/g, ""); return d.length >= 10 && d.length <= 15; }).map((m) => ({ type: "phone", m }))]
@@ -269,6 +279,8 @@ export function build(message, replies = [], edits = {}) {
     map[x.id] = was ? { ...x, was: record(was) } : x;
   }); if (i && (map.extras || map.features?.s === "maybe" || LISTED.some((id) => r.items[id]))) addRequests(map, r, i, texts[i]); });
   const ids = [...FIELD_IDS]; if (map.extras) ids.splice(3, 0, "extras"); if (map.excluded) ids.splice(3, 0, "excluded"); ids.push(...Object.keys(MORE_NAMES).filter((id) => map[id]));
+  /* A logo or a video has no pages, so nobody is asked for a page count. */
+  if (!map.pages && !edits.pages && !isWebsite(texts)) ids.splice(ids.indexOf("pages"), 1);
   const items = ids.map((id) => {
     const auto = map[id] || { id, name: NAMES[id], s: "no", val: TBC, quote: null, why: MISSING[id], vague: [] }, e = edits[id];
     if (!e) return auto;

@@ -5,7 +5,7 @@ const backend = new URL("../backend/", import.meta.url), { rolldown } = await im
 const lib = (f) => JSON.stringify(fileURLToPath(new URL("lib/" + f, backend)));
 
 export async function bundle() {
-  const job = await rolldown({ input: "entry", plugins: [{ name: "entry", resolveId: (id) => (id === "entry" ? id : null), load: (id) => (id === "entry" ? `export { editItem } from ${lib("brief.ts")}; export { addMessage } from ${lib("merge.ts")}; export { SINGLE_SLOTS } from ${lib("types.ts")};` : null) }] });
+  const job = await rolldown({ input: "entry", plugins: [{ name: "entry", resolveId: (id) => (id === "entry" ? id : null), load: (id) => (id === "entry" ? `export { editItem } from ${lib("brief.ts")}; export { addMessage } from ${lib("merge.ts")}; export { SINGLE_SLOTS } from ${lib("types.ts")}; export { hasExactDate, isWebsite, namesExample } from ${lib("project.ts")};` : null) }] });
   const { output } = await job.generate({ format: "esm" }); await job.close();
   return "/* Made by tests/bundle.mjs from backend/lib. Do not edit here. */\n" + output[0].code.replace(/^\/\/#(?:end)?region.*\n/gm, "").replace(/\r\n/g, "\n");
 }

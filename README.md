@@ -4,6 +4,8 @@
 
 **Live site: https://brief-ready.duckdns.org** · no login, works on phones
 
+If that address does not open on your network, use https://briefready-zeta-one.vercel.app. It is the same site.
+
 ![A client message with vague words circled and clear details underlined](docs/images/message.png)
 
 ## The problem
@@ -15,7 +17,7 @@ Asking a chatbot to write the brief makes this worse, because it fills the gaps 
 ## What it does
 
 - **Sorts every detail** into Confirmed, Unclear or Missing, and shows the client's exact words for it.
-- **Marks up the message.** Vague words like "modern", "soon" and "around" are circled, with a note saying what to ask.
+- **Marks up the message and every reply by hand.** Clear details get a green line. Vague words like "modern", "soon" and "around" get a circle and a note saying what to ask. The last lines say what the client forgot.
 - **Builds an editable brief.** Anything not settled says "To be confirmed". The checklist holds confirmed details only.
 - **Writes up to five questions**, most important first, ready to copy or open in Email or WhatsApp.
 - **Reads the client's replies**, shows what changed, and lists what is still missing.
@@ -81,7 +83,7 @@ The first version of each one works now. Round 3 finishes them.
 
 | Improvement | Working in Round 2 | Round 3 target |
 |---|---|---|
-| **1. Grounding Gate**: a quote alone is not enough to be Confirmed | 138 labelled phrases: 80 that must be marked Unclear and 58 that must stay Confirmed. All pass. A second AI looks for doubt that the rules miss. Both are [measured against the AI alone](#briefready-compared-with-the-ai-alone) | Repeat the comparison with real client messages, shared with permission |
+| **1. Grounding Gate**: a quote alone is not enough to be Confirmed | 159 labelled phrases: 90 that must be marked Unclear and 69 that must stay Confirmed. All pass. A second AI looks for doubt that the rules miss. Both are [measured against the AI alone](#briefready-compared-with-the-ai-alone) | Repeat the comparison with real client messages, shared with permission |
 | **2. Locked Reply Diff**: a reply never silently overwrites anything | Tests check that your own edits always win, that old answers stay on record, and that two different answers become a question | Measure how often a reply is read correctly, with labelled replies |
 | **3. Span Test Harness**: every quote is checked by position | Tests cut each quote out of the message by its position and compare it. They also do this in 10,000 random conversations with a careless pretend AI | Run every test automatically on each push to GitHub |
 
@@ -122,16 +124,30 @@ An AI service has limits, and its cost grows with every visitor. So we trained a
 
 | Measured on 1 January 2027 | Rules alone | Rules and our model | With the AI on |
 |---|---|---|---|
-| First set, used to choose the cut-offs: details found | 57 of 93 | 76 of 93 | 92 of 93 |
+| First set, used to choose the cut-offs: details found | 59 of 93 | 77 of 93 | 92 of 93 |
 | Second set, run once: details found | 38 of 69 | **56 of 69** | 68 of 69 |
 | Second set: needed a question, but was marked Confirmed | 5 of 9 found | **4 of 16 found** | 0 of 21 found |
 
 The AI is still clearly better, so it stays the main reader. Our model is the safety net. A test checks that no training pattern shares five words in a row with a test message. We wrote both, so real client messages will be the true test. You can repeat this in a second, without a key: `node tests/compare/no-ai.mjs`.
 
-### What changed since the plan
+### The plan, and what is done
+
+| Planned in Round 1 | Now |
+|---|---|
+| Sort each detail into Confirmed, Unclear or Missing, with the exact quote | Done |
+| An editable brief that says "To be confirmed" when something is not settled | Done |
+| Up to five questions, most important first | Done |
+| Add the client's reply and see what changed, without losing your own edits | Done |
+| Code that checks for doubt, "no", numbers and conflicting answers | Done |
+| 25 to 30 labelled test phrases | Done, with 159 |
+| A comparison with the AI alone | Done, with 162 labelled details in 54 messages |
+| Real freelancers try it: 4 of 5 would send the questions with small edits | **Not done yet.** This is our next step |
+
+We also added three things that were not in the plan: a second AI that looks for doubt, our own model for when the AI is down, and the notes drawn on each message.
+
+**What we changed:**
 
 - **AI:** the plan named the Claude API. We use Google Gemini, which has a free plan.
-- **Test phrases:** we planned 25 to 30 and have 138.
 - **Checklist:** the API covers the eight planned details. The website adds two more, the goal and the rounds of changes.
 - **Locking:** there is no separate lock button. Any line you edit is kept as you wrote it.
 
@@ -160,8 +176,8 @@ To use the AI as well, copy `backend/.env.example` to `backend/.env.local`, add 
 
 | From | Command | Checks |
 |---|---|---|
-| `backend` | `npm test` | 203 tests of the quote finder, the doubt rules, the second AI check, replies and the API. Four of them play 10,000 random conversations |
-| `briefready` | `node --test tests/*.test.mjs` | 72 tests of the browser rules, the marks on the page, our own model, and the website together with the real API code, also when the AI is down |
+| `backend` | `npm test` | 238 tests of the quote finder, the doubt rules, the second AI check, replies and the API. Four of them play 10,000 random conversations |
+| `briefready` | `node --test tests/*.test.mjs` | 79 tests of the browser rules, the marks on the page, our own model, and the website together with the real API code, also when the AI is down |
 
 No key is needed. Run `npm install` in `backend` first.
 

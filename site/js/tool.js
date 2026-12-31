@@ -1,7 +1,7 @@
 /* The checker page. One state object is drawn as three views: Message, Brief and Questions.
    S.ai holds the backend's briefs when AI read the text. Without it the built-in rules and our own small model do the whole check. */
 import * as M from "./motion.js"; import { build, mask, SAMPLES, MAX, TBC, WORD, ASK, useModel } from "./check.js"; import { read as ownModel } from "./model.js"; import { carry, foundAny, readAI, show as fromAI, toRules } from "./reader.js";
-import { called, circles, clear, fits, sum, toClient, unclear } from "./marks.js"; import { $, $$, esc, st, RING, CROSS, counts, rollCounts, questionList, watchLeads, press, settle, read, write } from "./ui.js"; useModel(ownModel);
+import { isWebsite } from "./brief.js"; import { called, circles, clear, fits, rulesOut, sum, toClient, unclear } from "./marks.js"; import { $, $$, esc, st, RING, CROSS, counts, rollCounts, questionList, watchLeads, press, settle, read, write } from "./ui.js"; useModel(ownModel);
 
 const NOW = "br-now", SAVED = "br-saved", AI = "br-ai", VIEWS = ["message", "brief", "questions"];
 const blank = () => ({ id: Date.now().toString(36), msg: "", replies: [], edits: {}, title: "", ticks: [], sample: "", ai: null });
@@ -34,11 +34,13 @@ function marked(i) {
 function notes(i) {
   const text = B.texts[i], goal = B.runs[i].items.goal, covers = (x) => goal?.s === "yes" && x !== goal && Math.min(x.end, goal.end) - Math.max(x.start, goal.start) >= (goal.end - goal.start) / 2;
   const found = Object.values(B.runs[i].items), both = found.find((x) => covers(x)), all = found.filter((x) => x !== (both && goal)).filter((x) => x.kind !== "design" || !goal?.vague[0] || goal.vague[0].start !== x.vague[0]?.start), pick = [...all.filter((x) => x.s === "maybe"), ...all.filter((x) => x.s === "yes").sort((a, b) => a.start - b.start)].slice(0, 12);
-  const gaps = i ? after(i - 1).items.filter((x) => x.s === "no").map((x) => x.kind || x.id) : [], seen = new Set(), now = i && !S.ai ? after(i).items : [];
-  return pick.map((x) => {
+  const gaps = i ? after(i - 1).items.filter((x) => x.s === "no").map((x) => x.kind || x.id) : [], seen = new Set(), now = i && !S.ai ? after(i).items : [], website = isWebsite(B.texts);
+  /* A long list of plain requests shares one note, so the page does not repeat itself. */
+  const plain = S.ai ? pick.filter((x) => x.kind === "features" && x.s === "yes" && x !== both && !rulesOut(x) && !B.runs.slice(0, i).some((r) => r.items[x.id])) : [], group = plain.length > 3 ? plain : [];
+  return pick.filter((x) => !group.includes(x) || x === group[0]).map((x) => {
     const good = x.s === "yes", words = circles(x, text)[0] || x, old = B.runs.slice(0, i).map((r) => r.items[x.id]).findLast(Boolean), was = !S.ai && ["features", "extras", "excluded"].includes(x.id) ? x.old || x.more?.find((m) => m.old)?.old : old && old.val !== x.val ? old.val : "";
-    const { echo, say } = good ? { say: clear(x, { was, forgot: gaps.includes(x.kind || x.id), goal: x === both, seen }) } : unclear(x, text, now.find((y) => y.id === x.id && y.s === "yes" && y.source !== i && !["features", "extras", "excluded"].includes(y.id))?.val);
-    return `<span class="d-note ${good ? "good" : ""}" data-n="${x.id}" data-auto><span class="near">“${esc((words.text || x.quote).slice(0, 46))}” </span>${echo ? `<span class="echo">${esc(echo)} </span>` : ""}${esc(say)}</span>`;
+    const { echo, say } = good ? { say: clear(x, { was, forgot: gaps.includes(x.kind || x.id), goal: x === both, seen, group: x === group[0] ? group.length : 0, part: x.slot === "content" && found.some((y) => y.slot === "content" && y.s === "maybe"), lack: x.lack?.filter((k) => k !== "logo") }) } : unclear(x, text, { website, kept: now.find((y) => y.id === x.id && y.s === "yes" && y.source !== i && !["features", "extras", "excluded"].includes(y.id))?.val });
+    return `<span class="d-note ${good ? "good" : ""}" data-n="${x.id}" data-auto>${x === group[0] ? "" : `<span class="near">“${esc((words.text || x.quote).slice(0, 46))}” </span>`}${echo ? `<span class="echo">${esc(echo)} </span>` : ""}${esc(say)}</span>`;
   }).join("");
 }
 /* The three lines at the bottom of each paper. Their labels carry the same marks as the text. */
@@ -71,7 +73,7 @@ function drawNext() {
   const box = $("#next"); if (!box) return;
   const qs = list.now(), open = B.items.filter((x) => x.s !== "yes"), no = open.filter((x) => x.s === "no").length, some = open.length - no, n = qs.length, count = `${n} ${n === 1 ? "question" : "questions"}`, replied = S.replies.length > 0;
   const did = moved(), stuck = names(open), clear = names(did.filter((x) => x.s === "yes")).filter((x) => !stuck.includes(x)), used = new Set();
-  const asks = (x) => { const q = qs.find((y) => !used.has(y.id) && answers(y, x) && y.id !== "commercial"); if (q) { used.add(q.id); return q.q; } return x.s === "no" ? ASK[x.kind || x.id] : `You said “${(x.quote || x.val).replace(/[.!?]+$/, "")}”. ${toClient(x)}`; };
+  const asks = (x) => { const q = qs.find((y) => !used.has(y.id) && answers(y, x) && y.id !== "commercial"); if (q) { used.add(q.id); return q.q; } return x.s === "no" ? x.ask || ASK[x.kind || x.id] : `You said “${(x.quote || x.val).replace(/[.!?]+$/, "")}”. ${toClient(x, isWebsite(B.texts))}`; };
   const rows = replied ? open.map((x) => `<li><b>${x.name}</b>${st(x.s)}<span>${esc(asks(x))}</span></li>`).join("") : "", left = open.some((x) => !qs.some((q) => answers(q, x)));
   box.innerHTML = `<h2 id="nexth" tabindex="-1">${!open.length ? "Everything is clear." : !replied ? "Next, ask your client." : [no && `${no} still missing`, some && `${some} ${no ? "" : "still "}unclear`].filter(Boolean).join(", ") + "."}</h2>
     <p>${replied ? (clear.length ? `The last reply cleared up ${esc(spell(clear))}. ` : "The last reply did not clear up anything. ") + (open.length ? "Ask your client for these:" : "You can price this now.") : open.length ? `${n ? `${count} ${n === 1 ? "is" : "are"} ready for what is unclear or missing. ` : ""}When your client answers, paste the reply below.` : "You can price this now."}</p>
@@ -133,10 +135,10 @@ $("#paste").addEventListener("submit", (e) => {
   f.readOnly = true; if (ai) M.toast("Reading the message. This can take a few seconds.");
   M.progress($("#go"), 1100, (got) => {
     f.readOnly = false; if (S !== was || (again && !editingMsg)) return; /* they opened something else while waiting */
-    const failed = got?.error; if (failed && again?.ai) return problem(f, box, `${failed} Your brief is unchanged. To go on now, switch off “Read with AI”.`);
+    const failed = got?.error;
     if (problem(f, box, ai && !failed && foundAny(got) ? "" : nothing())) return;
     const old = again ? snap() : null, s = SAMPLES.find((x) => x.text === text); editingMsg = false; if (old?.sample && !s) old.title = ""; if (!old) { store.order = []; store.gone = []; store.text = {}; }
-    if (old) old.edits = failed ? old.edits : ai ? carry(old.edits) : toRules(old.edits);
+    if (old) old.edits = ai && !failed ? carry(old.edits) : toRules(old.edits);
     go("message"); open({ ...(old || {}), msg: text, sample: s ? s.id : "", ai: ai && !failed ? got : null });
     M.toast(failed ? `${failed} Our own model checked it instead.` : "Checked. " + tally(), !failed);
   }, ai ? readAI([text, ...(again ? S.replies : [])]).catch((x) => ({ error: x.message })) : null);

@@ -24,9 +24,9 @@ const HEDGE_ALONE_BEFORE = new RegExp(`(?:^|[.,;!?\\n])\\s*(${HEDGE})\\s*,\\s*$`
 
 const NEGATION_RE =
   /(?<![\w'])(?:no|not|without|never|none|except|excluding|instead of|skip|drop|avoid|remove|leave out|against|no longer|nahi|nahin|bina|cannot|(?:do|does|did|is|are|was|wo|ca|would|should)n'?t)(?![\w'])/i;
-// "no more than 5 pages" and "no later than 15 Feb" are firm limits, not refusals.
+// "no more than 5 pages", "no later than 15 Feb" and "we can't go over 50k" are firm limits, not refusals.
 const NOT_REALLY_NEGATION =
-  /\b(?:(?:no|not)\s+(?:later|more|less|fewer|longer|only|just|problem)|not\s+(?:a|one)\s+(?:single\s+)?(?:day|page|rupee)|without\s+(?:fail|delay))\b/gi;
+  /\b(?:(?:no|not)\s+(?:later|more|less|fewer|longer|only|just|problem)|not\s+(?:a|one)\s+(?:single\s+)?(?:day|page|rupee)|without\s+(?:fail|delay)|(?:can(?:no|')?t|can not|must not|should ?n[o']t|will not|won't|do(?:n't| not) want to)\s+(?:exceed|cross|(?:go|spend|pay|be)\s+(?:over|above|beyond|past|more than|higher than)))\b/gi;
 const NEGATION_AFTER =
   /\bnahin?\b|(?:not|n'?t|nahi|nahin)\s+(?:be\s+)?(?:needed|required|necessary|important|confirmed|final(?:ised|ized)?|decided|ready|chahiye)\b/i;
 
@@ -65,6 +65,31 @@ function whatIsMissing(slot: Slot, said: string): string | undefined {
 /** "I want a chatbot but I am not convinced" */
 const DOUBT_AFTER_BUT =
   /^[^.;!?]{0,40}?\b(?:but|lekin|magar)\b[^.;!?]*?\b(not (?:sure|convinced|certain|decided|final)|let'?s see|we'?ll see|depends|no budget)\b/i;
+
+/** A second thought right after the answer: "50k, ideally less", "1 March, but it can slip", "2 lakh. We can stretch a bit". */
+const SOFTER_AFTER = /^[^.;!?\d]{0,24}?[,(-]\s*(?:but |and )?(hopefully|ideally|preferably)\b/i;
+const NEGOTIABLE = /^\s*(?:[,(-]\s*)?(?:but |and |though )?(?:(?:it'?s|that'?s|is|a|bit|little|somewhat|quite|slightly) )*(flexible|negotiable)\b/i;
+const CAN = "(?:can|could|may|might)";
+const SLIPS = new RegExp(
+  `^(?:[^.;!?]*?(?:[,(-]|\\b(?:but|and|though|lekin)\\b)\\s*(?:but |and )?(?:(?:it|this|that|we|the date) )?|[^.;!?]*[.;!]\\s*(?:but )?(?:it|this|that|the date) )(${CAN} (?:also )?(?:slip|shift|wait|move|be (?:later|pushed|moved|extended|delayed|flexible)))\\b`,
+  "i",
+);
+const STRETCHES = new RegExp(
+  `^[^.;!?]*[.;!,(-]?\\s*(?:but |and |though )?(?:we|i|it) (${CAN} (?:also )?(?:stretch|increase (?:it|that|this|the budget)|spend more|go (?:a (?:bit|little) |slightly )?(?:higher|up|over|above|more)|be (?:more|less|higher|lower|negotiated)))\\b`,
+  "i",
+);
+/** "2 lakh, max 2.5 if it is really good" is two amounts. "50k, max 3 rounds" is one. */
+const SECOND_AMOUNT =
+  /^[^.;!?\d]{0,12}[,(-]\s*(?:but |and |or )?(?:max(?:imum)?|at most|up ?to)\s+(?:rs\.? ?|inr ?|[$₹€£] ?)?\d[\d,.]*\s*(?:k|lakhs?|lacs?|crores?)?\b(?!\s*(?:pages?|rounds?|revisions?|changes|days?|weeks?|months?|products?|people|users?))/i;
+
+const ANSWERS: Slot[] = ["deadline", "budget", "pages", "content", "approver"];
+const secondThought = (slot: Slot, rest: string) =>
+  !ANSWERS.includes(slot)
+    ? undefined
+    : (rest.match(SOFTER_AFTER)?.[1] ??
+      (slot === "deadline" ? rest.match(SLIPS)?.[1] : undefined) ??
+      (slot === "budget" ? rest.match(STRETCHES)?.[1] : undefined) ??
+      (slot === "deadline" || slot === "budget" ? rest.match(NEGOTIABLE)?.[1] : undefined));
 
 const NO_ANSWER_RE =
   /\b(?:no|not|without|don'?t|haven'?t|hasn'?t|nahi|koi)\b.*\b(?:date|deadline|budget|limit|idea|figure|number|fixed|set|decided|decide|final|sure)\b|\b(?:date|deadline|budget)\b.*\bnahi\b|\b(?:to be|will be|yet to|need to|still) (?:be )?(?:discuss|decide|agree|confirm|final)/i;
@@ -150,7 +175,8 @@ export function guard({ slot, value, message, start, end, context }: GuardInput)
     text.slice(end, clauseEnd).match(/\band see$/i)?.[0] ??
     restOfText.match(HEDGE_ALONE_AFTER)?.[1] ??
     restOfText.match(DOUBT_AFTER_BUT)?.[1] ??
-    clauseText.slice(0, clauseStart).match(HEDGE_ALONE_BEFORE)?.[1];
+    clauseText.slice(0, clauseStart).match(HEDGE_ALONE_BEFORE)?.[1] ??
+    secondThought(slot, restOfText);
   const namesASite = slot === "design" && /^something like$/i.test(hedge ?? "") && SITE_RE.test(quote);
   if (hedge && !namesASite) reasons.push(`unsure word: "${hedge.trim()}"`);
 
@@ -184,9 +210,9 @@ export function guard({ slot, value, message, start, end, context }: GuardInput)
   if (slot === "pages" || slot === "budget") {
     const joined = /\d\s*(?:k|lakhs?)?\s*(?:-|to|or|ya|se)\s*(?:rs\.?|[$₹€£])?\s*\d/i;
     const wholeClause = text.slice(clauseStart, clauseEnd);
-    const secondThought = /^\s*[,(-]?\s*(?:or|ya|maybe|perhaps|possibly|may be|shayad|up to)\s+(?:even\s+)?(?:rs\.?|[$₹€£])?\s*\d/i;
+    const orElse = /^\s*[,(-]?\s*(?:or|ya|maybe|perhaps|possibly|may be|shayad|up to)\s+(?:even\s+)?(?:rs\.?|[$₹€£])?\s*\d/i;
     const mayChange = /^[^.;!?]{0,20}\b(?:could|might|may) be (?:fewer|more|less)\b/i;
-    if (joined.test(wholeClause) || secondThought.test(text.slice(end)) || mayChange.test(text.slice(end))) reasons.push("the client gave more than one number");
+    if (joined.test(wholeClause) || orElse.test(text.slice(end)) || (slot === "budget" && SECOND_AMOUNT.test(text.slice(end))) || mayChange.test(text.slice(end))) reasons.push("the client gave more than one number");
   }
 
   // 6. "No fixed date" and "budget to be discussed" are firm words, but not an answer

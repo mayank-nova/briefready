@@ -36,6 +36,7 @@ message -> AI lists facts with quotes -> second AI scores the confirmed ones -> 
 | `lib/verify.ts` | Finds each quote in the real message |
 | `lib/guard.ts` | Catches "maybe", "no", vague words, questions and invented numbers |
 | `lib/gaps.ts` | Finds what is missing and writes up to 5 questions |
+| `lib/project.ts` | Tells a website from other work, so nobody is asked how many pages a logo needs |
 | `lib/merge.ts` | Builds the brief and adds client replies. Locked items never change |
 | `lib/brief.ts` | Edit, lock, delete and copy. Safe to use in the browser |
 | `lib/http.ts` | Request size limit, rate limit and clean errors |

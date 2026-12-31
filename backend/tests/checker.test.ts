@@ -75,7 +75,6 @@ const downgraded: [string, Slot, string, string?][] = [
   ["Skip the blog for now","features","the blog","blog"],
   ["We decided against a shop","features","a shop","shop"],
   ["My partner wants a chatbot but I am not convinced","features","a chatbot","chatbot"],
-  ["Can't go above 50k","budget","50k","50k"],
   ["blog baad mein dekhenge","features","blog","blog"],
   ["ASAP please, 10 Jan latest if you can","deadline","10 Jan","10 Jan"],
   ["payment gateway abhi nahi","features","payment gateway","payment gateway"],
@@ -101,6 +100,7 @@ describe("downgrades a real quote that is not a firm yes", () => {
 });
 
 const kept: [string, Slot, string, string?][] = [
+  ["Can't go above 50k","budget","50k","50k"],
   ["We have a logo, maybe Meta ads", "design", "We have a logo", "logo"],
   ["We have a logo and maybe want Meta ads", "design", "We have a logo", "logo"],
   ["Maybe a blog and we need 5 pages", "pages", "5 pages"],
@@ -163,4 +163,41 @@ describe("sites named as an answer about the look", () => {
     expect(check("Maybe stripe.com", "design", "stripe.com").status).toBe("unclear");
     expect(check("Something like stripe.com checkout", "features", "Something like stripe.com checkout").status).toBe("unclear");
   });
+});
+
+describe("a firm upper limit is an answer", () => {
+  it.each([
+    ["We can't go over 1.5 lakh including GST", "1.5 lakh including GST"],
+    ["It cannot exceed 50,000 rupees", "50,000 rupees"],
+    ["We don't want to spend more than 40k", "40k"],
+  ])("%s", (text, quote) => expect(check(text, "budget", quote).status).toBe("confirmed"));
+  it("still sees a real no", () => {
+    expect(check("We can't pay 50k", "budget", "50k").status).toBe("unclear");
+    expect(check("People can't pay online", "features", "pay online").status).toBe("unclear");
+  });
+});
+
+describe("a second thought after the answer", () => {
+  it.each<[string, Slot, string]>([
+    ["Budget 50k, ideally less.", "budget", "50k"],
+    ["Budget is 50k (preferably lower)", "budget", "50k"],
+    ["Budget is 50k. We can stretch a bit.", "budget", "Budget is 50k"],
+    ["Budget 50k but we could go a bit higher", "budget", "Budget 50k"],
+    ["Budget 2 lakh, max 2.5 if it is really good.", "budget", "Budget 2 lakh"],
+    ["Budget is 50k, negotiable", "budget", "50k"],
+    ["Text will come from each department, hopefully by end of the month.", "content", "Text will come from each department"],
+    ["Launch on 1 March 2027 but it can slip a week.", "deadline", "Launch on 1 March 2027"],
+    ["Launch on 5 May, could move.", "deadline", "5 May"],
+    ["We open on 5 May. It might be delayed.", "deadline", "We open on 5 May"],
+    ["Live by 1 March, but flexible", "deadline", "Live by 1 March"],
+  ])("%s", (text, slot, quote) => expect(check(text, slot, quote).status).toBe("unclear"));
+  it.each<[string, Slot, string]>([
+    ["Budget is 50k, max 3 rounds of changes.", "budget", "50k"],
+    ["Budget is 50k. Ideally the site feels calm.", "budget", "50k"],
+    ["We need 5 pages, maybe a blog later.", "pages", "5 pages"],
+    ["Launch on 1 March 2027, the blog can wait.", "deadline", "Launch on 1 March 2027"],
+    ["Launch on 1 March 2027. People can move bookings.", "deadline", "Launch on 1 March 2027"],
+    ["Online booking, hopefully a shop.", "features", "Online booking"],
+    ["Our budget is 40k. We can pay half now.", "budget", "Our budget is 40k"],
+  ])("still confirms: %s", (text, slot, quote) => expect(check(text, slot, quote).status).toBe("confirmed"));
 });

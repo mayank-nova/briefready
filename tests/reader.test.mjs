@@ -83,3 +83,12 @@ test("without the AI, a short yes and the missing photos settle what was open", 
   const h1 = await run(["We need a clean site for our clinic. Maybe a shop. We have our logo already."], [[fact("features", "a shop", "Maybe a shop", { status: "unclear", note: "an idea" }), fact("content", "our logo", "We have our logo already", { status: "unclear", note: "only the logo" }), fact("design", "clean", "a clean site", { status: "unclear", note: "a vague word" })]]), texts = [h1[0].messages[0].text, "Shop is a yes. We will send the text and photos. Something like stripe.com and linear.app"];
   const [h] = await down(502, "busy", () => readAI(texts, {}, h1)), b = show(h, texts, {}); for (const slot of ["features", "content", "design"]) assert.equal(only(b, slot).s, "yes", slot); assert.equal(b.items.find((x) => x.id === "goal").s, "yes"); assert.match(only(b, "features").val, /shop/i);
 });
+test("photos alone do not settle the content: the text gets its own line, and your edit of it stays", async () => {
+  const t = "We need a website for our shop. Patients book online. We give the photos.", h = await run([t], [[fact("features", "Patients book online"), fact("content", "We give the photos")]]), a = show(h, [t], {}), x = a.items.find((i) => i.id === "rest");
+  assert.equal(x.name, "Text"); assert.equal(x.s, "no"); assert.equal(x.val, "To be confirmed"); assert.ok(a.questions.length <= 5); assert.deepEqual(Object.values(a.runs[0].items).find((i) => i.slot === "content").lack.filter((k) => k !== "logo"), ["text"]);
+  const b = show(h, [t], { rest: { val: "I write the text", slot: "content", saw: null } }), y = b.items.find((i) => i.id === "rest"); assert.equal(y.s, "yes"); assert.equal(y.val, "I write the text"); assert.ok(y.mine); assert.equal(b.items.filter((i) => i.id === "rest").length, 1);
+  const all = "We need a website. We will send all the content."; assert.equal(show(await run([all], [[fact("content", "We will send all the content")]]), [all], {}).items.find((i) => i.id === "rest"), undefined);
+});
+test("a logo job is not asked about pages or website text, also with the AI on", async () => {
+  const t = "I need a logo for my new coffee brand. We have photos.", b = show(await run([t], [[fact("features", "I need a logo"), fact("content", "We have photos")]]), [t], {}); assert.equal(b.items.find((i) => i.slot === "pages" || i.id === "rest"), undefined); assert.doesNotMatch(b.questions.map((q) => q.q).join(" "), /pages|site\b/);
+});
