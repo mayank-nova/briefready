@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BriefReady: turn a messy client message into a clear brief</title>
+<meta name="description" content="Paste a client’s message. BriefReady shows what they confirmed, what is vague and what they left out, then writes up to five questions to send back.">
+<link rel="canonical" href="https://brief-ready.duckdns.org/">
+<meta name="theme-color" content="#fdeae3">
+<meta name="color-scheme" content="light dark">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BriefReady">
+<meta property="og:title" content="BriefReady: turn a messy client message into a clear brief">
+<meta property="og:description" content="Paste a client’s message. BriefReady shows what they confirmed, what is vague and what they left out, then writes up to five questions to send back.">
+<meta property="og:url" content="https://brief-ready.duckdns.org/">
+<meta property="og:image" content="https://brief-ready.duckdns.org/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A client message on paper with the vague words circled in red pencil">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icon-48.png" sizes="48x48" type="image/png">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="manifest" href="/site.webmanifest">
+<script src="/js/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&amp;family=JetBrains+Mono:wght@500&amp;family=Literata:opsz,wght@7..72,400..600&amp;family=Shantell+Sans:wght@500..700&amp;display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/motion.css">
+<script type="module" src="/js/home.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="head" id="top">
+  <a class="brand" href="/" aria-label="BriefReady, home">Brief<span class="hl">Ready</span></a>
+  <nav aria-label="Main"><a href="/#how">How it works</a><a href="/#reply">Client replies</a><a href="/#answers">Answers</a></nav>
+  <button type="button" class="knob" id="mode" role="switch" aria-checked="false" aria-label="Dark mode"><span class="knob-track" aria-hidden="true"><span class="knob-dot"></span></span><span class="knob-label" aria-hidden="true">Dark</span></button>
+  <a class="btn head-cta" href="/check/"><span class="lab">Check a message</span></a>
+  <div class="menu-wrap head-menu"><button type="button" class="nav-btn" data-menu="navMenu" aria-expanded="false" aria-controls="navMenu">Menu</button>
+    <div class="menu" id="navMenu" hidden><a href="/check/">Check a message</a><a href="/#how">How it works</a><a href="/#reply">Client replies</a><a href="/#answers">Answers</a><a href="/privacy/">Privacy</a></div></div>
+</header>
+<main id="main" tabindex="-1">
+<section>
+  <div class="wrap d-head"><h1>Your client’s message, marked up.</h1><div><p>BriefReady circles the vague parts, underlines the clear ones and lists what is missing.</p><a class="btn magnetic" data-mag href="/check/"><span class="lab">Check your message</span></a></div></div>
+  <div class="d-desk" id="desk"><svg class="d-leads" aria-hidden="true"></svg><article class="d-letter onpaper" aria-label="Sample client message with notes">
+    <div class="letter-text">
+    <span class="d-s">We need a <span class="ring" data-w="goal">modern<svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M58 3C30 0 3 7 3 21c0 12 24 17 50 16 27-1 45-8 44-19C96 7 70 2 40 5"/></svg></span> website for our dental clinic <span class="ring" data-w="fast">quickly<svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M58 3C30 0 3 7 3 21c0 12 24 17 50 16 27-1 45-8 44-19C96 7 70 2 40 5"/></svg></span>, <span class="d-note left " data-n="goal">Modern how? Ask for 2 or 3 sites they like.</span></span>
+    <span class="d-s"><span class="ring" data-w="ideal">ideally<svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M58 3C30 0 3 7 3 21c0 12 24 17 50 16 27-1 45-8 44-19C96 7 70 2 40 5"/></svg></span> before our new branch opens <span class="ring" data-w="deadline">next month<svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M58 3C30 0 3 7 3 21c0 12 24 17 50 16 27-1 45-8 44-19C96 7 70 2 40 5"/></svg></span>. <span class="d-note right " data-n="ideal">Ideally? So is there a real deadline?</span><span class="d-note left " data-n="deadline">Which day does it open?</span></span>
+    <span class="d-s"><span class="under" data-w="features">Let patients book appointments online.</span> <span class="d-note left good" data-n="features">Clear. This one goes in the brief.</span></span>
+    <span class="d-s">We have our <span class="ring" data-w="content">logo<svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M58 3C30 0 3 7 3 21c0 12 24 17 50 16 27-1 45-8 44-19C96 7 70 2 40 5"/></svg></span> already. <span class="d-note right " data-n="content">Good. Who writes the text and takes the photos?</span></span>
+    </div>
+    <p class="d-forgot"><b>They forgot to say:</b> how many pages, the budget, rounds of changes, and who signs off.</p></article></div>
+</section>
+<section class="d-key wrap" id="how"><h2 class="rise">Three marks. That is the whole system.</h2><dl>
+  <div><dt><span class="ring">vague<svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M58 3C30 0 3 7 3 21c0 12 24 17 50 16 27-1 45-8 44-19C96 7 70 2 40 5"/></svg></span></dt><dd><span class="st st-maybe">Unclear</span>The client said it, but you cannot price it yet.</dd></div>
+  <div><dt><span class="stroke">clear<svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M1 5c18-3 34 1 52-1s30-1 46 1"/></svg></span></dt><dd><span class="st st-yes">Confirmed</span>A plain statement you can quote back to them.</dd></div>
+  <div><dt><span class="blank">not said</span></dt><dd><span class="st st-no">Missing</span>Stays “To be confirmed” until the client answers.</dd></div></dl></section>
+<div class="pad" aria-hidden="true"></div>
+<section class="stage" aria-labelledby="stageh">
+  <div class="a-scene"><h2 class="a-h1" id="stageh"><span class="fit"><span class="w">Stop</span> <br><span class="w">guessing</span></span></h2>
+    <div class="a-product"><div class="a-ground" aria-hidden="true"></div><div class="a-float"><div class="a-tilt"><div class="a-sheet onpaper" id="aSheet" aria-live="polite"></div></div></div></div>
+    <p class="a-offer">One pasted message gives you the message marked up, a brief, and the questions to send.</p>
+    <ul class="a-spec"><li>8 details checked</li><li>5 questions at most</li><li>Each answer shows the client’s words</li></ul></div>
+  <div class="dock"><div class="glide" role="group" aria-label="What the sheet shows"><span class="glide-pill" aria-hidden="true"></span><button type="button" data-sheet="message" aria-pressed="false">Message</button><button type="button" data-sheet="brief" aria-pressed="true">Brief</button><button type="button" data-sheet="questions" aria-pressed="false">Questions</button></div></div>
+</section>
+<section class="a-proof wrap pad" id="proof"><h2 class="rise">Point at a detail. See the client’s own words.</h2><ul class="a-index" id="index"></ul></section>
+<section class="maybe-s pad"><div class="wrap"><h2 class="rise hang">“Maybe” is not a yes.</h2>
+  <div class="hedge"><blockquote class="hang hedge-q">“<span class="hl">Maybe</span> Instagram ads too, <span class="hl">if the budget stretches</span>.”</blockquote>
+  <div class="hedge-side"><button type="button" class="knob" role="switch" aria-checked="true" id="hedge"><span class="knob-track" aria-hidden="true"><span class="knob-dot"></span></span><span>Check for maybes</span></button><p class="hedge-out" id="hedgeOut" aria-live="polite"></p></div></div></div></section>
+<section class="d-fix wrap pad" id="reply"><h2 class="rise">The client replies. The brief catches up.</h2>
+  <div class="d-fixdesk"><div class="slip-wrap drift" style="--far:22px"><div class="d-slip onpaper" id="slip"><h3>The client’s reply</h3><p id="slipText"></p></div></div>
+  <div class="d-clean onpaper" id="clean"><h3>Dental clinic website</h3><div id="cleanBrief"></div><div class="acts"><button type="button" class="btn prog" id="addReply"><span class="fill"></span><span class="lab">Add the reply</span></button><span class="hint" id="dragHint" hidden>Or drag the reply onto this page.</span></div></div></div>
+  <div id="homeCounts"></div></section>
+<section class="d-ask wrap" id="questions"><div><h2 class="rise">Now write back.</h2><p>Drag to reorder. Click a question to edit it. On a phone, swipe left to delete.</p></div>
+  <div class="d-pad onpaper" id="pad"><ol class="rows"></ol><p class="rows-empty" hidden></p><div class="acts"><button type="button" class="btn" id="copyQ" data-needs-q><span class="lab">Copy questions</span></button><button type="button" class="link" data-back hidden>Bring them back</button></div></div></section>
+<div class="pad" aria-hidden="true"></div>
+<section class="samples pad" id="samples" aria-labelledby="samplesh"><div class="wrap"><h2 class="rise" id="samplesh">Try it on a messier one.</h2></div><ul class="depth" id="cards"></ul>
+  <div class="a-step"><button type="button" class="btn plain" data-step="-1"><span class="lab">Back</span></button><span class="code" id="stepNow" aria-live="polite"></span><button type="button" class="btn plain" data-step="1"><span class="lab">Next</span></button></div></section>
+<section class="faq wrap pad" id="answers"><h2 class="rise">Straight answers</h2><div>
+  <details open><summary>Does it use AI?</summary><p>Yes, and you can switch it off. Google’s Gemini lists what the client said. Then plain rules look up every quote in the real message, and they can only lower a status, never raise it. With AI off, or when it is busy, the rules do the whole check. The samples on this site use the rules only.</p></details>
+  <details><summary>Where does my client’s message go?</summary><p>With AI on, it passes through our server to Google’s Gemini, without its emails and phone numbers. We store nothing, but Google may use it to improve its products. With AI off, it never leaves your browser.</p></details>
+  <details><summary>What if it gets something wrong?</summary><p>It can. Press Edit on any line and type what you know. Your wording always wins, and a later reply never overwrites it.</p></details>
+  <details><summary>Which messages work best?</summary><p>Messages about a website, shop or app, up to 6,000 characters. With AI on, English, Hindi in English letters, or a mix. With AI off, English only.</p></details>
+  <details><summary>Do I need an account?</summary><p>No. Open the page, paste the message and go.</p></details></div></section>
+</main>
+<footer class="foot"><div class="wrap"><h2 class="rise">Mark it up. Then price it.</h2><div class="foot-act"><a class="btn invert magnetic" data-mag href="/check/"><span class="lab">Check a message</span></a></div>
+  <div class="foot-row"><div><a class="brand" href="/" aria-label="BriefReady, home">Brief<span class="hl">Ready</span></a><p>© <span data-year>2026</span> BriefReady</p></div>
+  <nav aria-label="Footer"><a href="/check/">Check a message</a><a href="/#how">How it works</a><a href="/#reply">Client replies</a><a href="/#answers">Answers</a><a href="/privacy/">Privacy</a><a href="https://github.com/mayank-nova/briefready" rel="noopener">Project on GitHub</a></nav>
+  <div class="foot-team"><ul class="fan" tabindex="0" aria-label="Made by Mayank Joshi, Vihaan Garg, Aditya Kumar and Shiv Pandey"><li style="--i:0" title="Mayank Joshi" aria-hidden="true">MJ</li><li style="--i:1" title="Vihaan Garg" aria-hidden="true">VG</li><li style="--i:2" title="Aditya Kumar" aria-hidden="true">AK</li><li style="--i:3" title="Shiv Pandey" aria-hidden="true">SP</li></ul><p>Made by Mayank Joshi, Vihaan Garg, Aditya Kumar and Shiv Pandey</p></div></div>
+</div></footer>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+</body>
+</html>

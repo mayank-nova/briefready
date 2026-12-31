@@ -1,0 +1,14 @@
+.claude
+.gemini
+.taste-skill
+.git
+.env*
+design-options
+frontend-preview
+tests
+node_modules
+.next
+/index.html
+*.pptx
+*.pdf
+*.py
