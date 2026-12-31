@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" data-tpl="a" data-pal="1" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BriefReady design options</title>
+<meta name="description" content="Five template directions and five colour themes for the BriefReady website, with every animation working.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23141414'/%3E%3Crect x='4' y='12' width='24' height='10' rx='2' fill='%23f2dc3c'/%3E%3Cpath d='M8 17h16' stroke='%23141414' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Figtree:wght@400..900&family=JetBrains+Mono:wght@400..700&family=Literata:opsz,wght@7..72,400..700&family=Schibsted+Grotesk:wght@400..900&family=Shantell+Sans:wght@400..700&display=swap">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="motion.css">
+<link rel="stylesheet" href="templates.css">
+</head>
+<body>
+<a class="skip" href="#stage">Skip to the design</a>
+
+<!-- Preview controls. Not part of any design. -->
+<div class="bar" id="bar">
+  <div class="bar-tabs glide" role="group" aria-label="Template" id="tplTabs">
+    <span class="glide-pill" aria-hidden="true"></span>
+    <button type="button" data-tpl-pick="a">A Spotlight</button>
+    <button type="button" data-tpl-pick="b">B Marker</button>
+    <button type="button" data-tpl-pick="c">C Scan</button>
+    <button type="button" data-tpl-pick="d">D Margin notes</button>
+    <button type="button" data-tpl-pick="e">E Conversation</button>
+    <button type="button" data-tpl-pick="m">Animations</button>
+  </div>
+  <div class="bar-pals" role="group" aria-label="Colour theme" id="palTabs"></div>
+  <button type="button" class="knob" role="switch" id="modeToggle" aria-checked="true"><span class="knob-track" aria-hidden="true"><span class="knob-dot"></span></span><span class="knob-label">Dark</span></button>
+  <button type="button" class="heart" id="saveCombo" aria-pressed="false"><span class="heart-art" aria-hidden="true"></span><span class="heart-label">Save</span></button>
+  <div class="menu-wrap bar-menu">
+    <button type="button" class="bar-menu-btn" data-menu="barMenu" aria-expanded="false" aria-controls="barMenu"><span id="barNow">A Spotlight</span></button>
+    <div class="menu" id="barMenu" hidden></div>
+  </div>
+</div>
+
+<div id="stage" tabindex="-1"></div>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+<script src="motion.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
