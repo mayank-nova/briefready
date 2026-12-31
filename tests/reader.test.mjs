@@ -74,3 +74,8 @@ test("the AI takes over again for the next reply, and our mark is never sent", a
   assert.equal(sent.length, 1); assert.equal("here" in sent[0].brief, false); assert.equal(h3.at(-1).here, undefined); assert.equal(only(show(h3, [...t2, "We need 5 pages"], {}), "budget").val, "45,000 rupees");
 });
 test("a full brief still says so, instead of being read by our model", async () => { const h1 = await run([FIRST], [FACTS]); await assert.rejects(down(413, "This brief is full. Start a new message.", () => readAI([FIRST, "5 pages"], {}, h1)), /full/); });
+test("without the AI, a yes and a later no about the same thing become a question", async () => {
+  const h1 = await run(["We need online booking and a gallery. No blog."], [[fact("features", "online booking"), fact("features", "a gallery"), fact("features", "No blog")]]), first = h1[0].messages[0].text;
+  for (const [reply, word] of [["We don't need online booking anymore.", /booking/i], ["Please add a blog.", /blog/i]]) { const texts = [first, reply], [h] = await down(429, "busy", () => readAI(texts, {}, h1)), b = show(h, texts, {}), about = by(b, "features").filter((x) => word.test(x.val));
+    assert.equal(about.length, 1, reply); assert.equal(about[0].s, "maybe"); assert.ok(about[0].clash); assert.ok(b.questions.some((q) => q.id === "features")); assert.equal(by(b, "features").find((x) => /gallery/i.test(x.val)).s, "yes"); }
+});

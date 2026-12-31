@@ -24,11 +24,15 @@ async function post(path, body) {
 /* When the AI cannot read a reply, the browser's own checker reads it, so the work never stops. Its findings go through
    the same merge code as the AI's: an edit still wins, and two different answers still become a question. */
 const KEY = /(?!(?:want|need|have|please|site|website|page|pages|should|must|able|online|customers|people|users|visitors|with|that|this|from|they|their|would|could|maybe|also|include|definitely)\b)\p{L}{4,}/giu, keys = (t) => (low(t || "").match(KEY) || []).map((w) => w.replace(/s$/, ""));
+const REFUSAL = /\b(?:no|not|don['’]?t|without|skip|drop|remove|cancel|instead of|nahi|nahin|mat)\b/i;
 function readHere(last, text) {
   const facts = Object.values(analyze(text).items).filter((x) => x.id !== "goal" && x.id !== "revisions").flatMap((x) => [x, ...(x.more || [])].map((c) => {
     const slot = { signoff: "approver", extras: "features", excluded: "features" }[x.id] || x.id, status = x.s === "yes" ? "confirmed" : "unclear", said = keys(c.quote);
-    const open = last.items.filter((i) => i.slot === slot && i.status === "unclear" && i.value), old = slot === "features" ? open.find((i) => keys(i.value).some((w) => said.includes(w))) : status === "confirmed" && !SINGLE_SLOTS.includes(slot) && open.length === 1 ? open[0] : null;
-    return { slot, value: x.more ? c.quote.replace(/[.!]+$/, "") : x.val, quote: c.quote, status, note: status === "unclear" ? x.why.replace(/[.]$/, "") : null, relatesTo: old?.id ?? null, relation: old ? (slot === "features" && x.id !== "excluded" ? "same" : "changes") : "none" };
+    const open = last.items.filter((i) => i.slot === slot && i.status === "unclear" && i.value), out = x.id === "excluded", about = (i) => keys(i.value).some((w) => said.includes(w));
+    /* A yes and a later no about the same thing are two answers, also when the first one was Confirmed. */
+    const turned = slot === "features" && status === "confirmed" ? last.items.find((i) => i.slot === slot && i.value && REFUSAL.test(i.value) !== out && about(i)) : null;
+    const old = turned || (slot === "features" ? open.find(about) : status === "confirmed" && !SINGLE_SLOTS.includes(slot) && open.length === 1 ? open[0] : null);
+    return { slot, value: x.more ? c.quote.replace(/[.!]+$/, "") : x.val, quote: c.quote, status, note: status === "unclear" ? x.why.replace(/[.]$/, "") : null, relatesTo: old?.id ?? null, relation: !old ? "none" : out || slot !== "features" || REFUSAL.test(old.value) ? "changes" : "same" };
   }));
   const next = addMessage(last, text, facts), id = next.messages.at(-1).id;
   return { ...next, here: true, items: next.items.map((i) => (i.source?.messageId === id && i.aiStatus === "confirmed" ? { ...i, aiStatus: i.status } : i)) };

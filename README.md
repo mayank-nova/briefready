@@ -116,7 +116,7 @@ Every message, answer and result is in [`tests/compare/`](tests/compare).
 An AI service has limits, and its cost grows with every visitor. So we trained a small model of our own that runs in the visitor's browser.
 
 - **What it does:** it reads one sentence at a time and says what it is about, and how settled it sounds. It never writes text, so it cannot invent a detail.
-- **What it needs:** no key, no network call and no daily limit. It is about 39 KB when sent.
+- **What it needs:** no key, no network call and no daily limit. It is about 41 KB when sent.
 - **How it was made:** we wrote 469 sentence patterns in [`model/sentences.mjs`](model/sentences.mjs). `node model/train.mjs` turns them into about 8,400 sentences and trains the model in a few seconds. It is logistic regression, written by us without a library.
 - **What it may not do:** it never confirms a page count, a budget, a date or who supplies what. Exact rules do that.
 
@@ -161,7 +161,7 @@ To use the AI as well, copy `backend/.env.example` to `backend/.env.local`, add 
 | From | Command | Checks |
 |---|---|---|
 | `backend` | `npm test` | 200 tests of the quote finder, the doubt rules, the second AI check, replies and the API. Four of them play 10,000 random conversations |
-| `briefready` | `node --test tests/*.test.mjs` | 57 tests of the browser rules, our own model, and the website together with the real API code, also when the AI is down |
+| `briefready` | `node --test tests/*.test.mjs` | 58 tests of the browser rules, our own model, and the website together with the real API code, also when the AI is down |
 
 No key is needed. Run `npm install` in `backend` first.
 
