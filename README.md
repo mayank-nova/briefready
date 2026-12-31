@@ -48,7 +48,7 @@ flowchart TB
   E --> S[A second AI looks for doubt<br/>that the word lists miss]
   S --> F[Code finds the gaps<br/>and writes questions]
   F --> G[Person edits, copies<br/>and sends]
-  A -. AI off or busy .-> H[Built-in rules<br/>in the browser] -.-> G
+  A -. AI off or busy .-> H[Our own small model and rules,<br/>in the browser] -.-> G
 ```
 
 **The AI drafts, the code checks, and the person decides.** A detail becomes Confirmed only if all of these are true:
@@ -69,7 +69,7 @@ The rules and the second AI can only move a detail down to Unclear. They never m
 | A second AI can only add a doubt | It catches phrasing that no word list has. It can never turn Unclear into Confirmed, so the worst it can do is ask one question too many |
 | Three AI models wait in line | Each has its own limit at Google. If one is busy or used up, the next one reads the message |
 | No database and no accounts | Client messages are private. The brief stays in the browser and is sent along with each reply |
-| Rules also run in the browser | The site still works when the AI is busy, or when the person switches AI off |
+| Our own small model runs in the browser | It takes over when the AI is busy, used up or switched off, for the first message and for replies, so the work never stops |
 | The website is plain HTML, CSS and JavaScript | No build step, so it is quick to load and easy to read. Next.js is used only for the API |
 | Website and API are one Vercel project | They are always published together, so they cannot get out of step |
 
@@ -111,6 +111,23 @@ For example, the AI alone accepted "by Friday", "in three weeks" and "in Q2" as 
 
 Every message, answer and result is in [`tests/compare/`](tests/compare).
 
+### Working without any AI service
+
+An AI service has limits, and its cost grows with every visitor. So we trained a small model of our own that runs in the visitor's browser.
+
+- **What it does:** it reads one sentence at a time and says what it is about, and how settled it sounds. It never writes text, so it cannot invent a detail.
+- **What it needs:** no key, no network call and no daily limit. It is about 39 KB when sent.
+- **How it was made:** we wrote 469 sentence patterns in [`model/sentences.mjs`](model/sentences.mjs). `node model/train.mjs` turns them into about 8,400 sentences and trains the model in a few seconds. It is logistic regression, written by us without a library.
+- **What it may not do:** it never confirms a page count, a budget, a date or who supplies what. Exact rules do that.
+
+| Measured on 1 January 2027 | Rules alone | Rules and our model | With the AI on |
+|---|---|---|---|
+| First set, used to choose the cut-offs: details found | 57 of 93 | 76 of 93 | 92 of 93 |
+| Second set, run once: details found | 38 of 69 | **56 of 69** | 68 of 69 |
+| Second set: needed a question, but was marked Confirmed | 5 of 9 found | **4 of 16 found** | 0 of 21 found |
+
+The AI is still clearly better, so it stays the main reader. Our model is the safety net. A test checks that no training pattern shares five words in a row with a test message. We wrote both, so real client messages will be the true test. You can repeat this in a second, without a key: `node tests/compare/no-ai.mjs`.
+
 ### What changed since the plan
 
 - **AI:** the plan named the Claude API. We use Google Gemini, which has a free plan.
@@ -135,7 +152,7 @@ In a second terminal, from the `briefready` folder:
 node tests/serve.mjs
 ```
 
-Open http://127.0.0.1:4190. The samples and the built-in rules work straight away.
+Open http://127.0.0.1:4190. The samples, our own model and the built-in rules work straight away.
 
 To use the AI as well, copy `backend/.env.example` to `backend/.env.local`, add a free Gemini key from [Google AI Studio](https://aistudio.google.com), and start `npm run dev` again. Never commit that file.
 
@@ -144,7 +161,7 @@ To use the AI as well, copy `backend/.env.example` to `backend/.env.local`, add 
 | From | Command | Checks |
 |---|---|---|
 | `backend` | `npm test` | 200 tests of the quote finder, the doubt rules, the second AI check, replies and the API. Four of them play 10,000 random conversations |
-| `briefready` | `node --test tests/*.test.mjs` | 42 tests of the browser rules, and of the website together with the real API code |
+| `briefready` | `node --test tests/*.test.mjs` | 57 tests of the browser rules, our own model, and the website together with the real API code, also when the AI is down |
 
 No key is needed. Run `npm install` in `backend` first.
 
@@ -165,7 +182,7 @@ The full text is on the [privacy page](https://brief-ready.duckdns.org/privacy/)
 
 - The AI can read the same message slightly differently each time.
 - The doubt rules are word lists in English and some Hindi in English letters, so they miss unusual phrasing.
-- The free Gemini plan has a daily limit for each model. When all three are used up, the built-in rules take over for new messages, and replies wait until the AI is back.
+- The free Gemini plan has a daily limit for each model. When all three are used up, our own model takes over. It finds fewer details than the AI.
 - The second AI sometimes doubts a clear detail, so the client may get a question they already answered.
 - The request limit is counted on each server copy, so it only slows down casual misuse.
 
@@ -185,7 +202,7 @@ The three Round 3 targets are in [the table above](#our-three-named-improvements
 | AI model in the product | Google Gemini: `gemini-3.5-flash-lite` reads the message, with `gemini-3.1-flash-lite` and `gemini-helium` as backups. `gemini-decision-2` does the second check |
 | Libraries | Next.js, React, Zod, `@google/genai`. For tests and types: Vitest, TypeScript |
 | Services | Vercel (hosting), DuckDNS (web address), Google Fonts (Archivo, Literata, Shantell Sans, JetBrains Mono) |
-| Datasets | None. All example messages are made up |
+| Datasets | None from outside. We wrote the sentences that train our own model, and all example messages are made up |
 | Website template | None |
 | AI help while building | Claude Code helped write the website, the API, the tests and this page. Those commits carry a `Co-Authored-By` line |
 
@@ -195,6 +212,7 @@ The three Round 3 targets are in [the table above](#our-three-named-improvements
 |---|---|
 | [`site/`](site) | The website |
 | [`backend/`](backend) | The API: the AI call, the quote finder and the doubt rules |
+| [`model/`](model) | The sentences and the script that train our own model |
 | [`tests/`](tests) | Website tests, the comparison with the AI alone, and a small server that runs both parts locally |
 | [`docs/early-designs/`](docs/early-designs) | Design ideas we tried first. Not part of the product |
 

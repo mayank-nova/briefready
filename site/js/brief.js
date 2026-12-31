@@ -76,6 +76,30 @@ function writeQuestions({ items, conflicts }) {
 	}
 	return questions.slice(0, 5);
 }
+// backend/lib/verify.ts
+/** Swaps look-alike characters one for one, so positions stay the same. */
+function normalize(s) {
+	return s.replace(/[\u2018\u2019\u02BC]/g, "'").replace(/[\u201C\u201D]/g, "\"").replace(/[\u2013\u2014]/g, "-").replace(/\s/g, " ");
+}
+const isWordChar = (c) => c !== void 0 && /[\p{L}\p{N}]/u.test(c);
+/** Every place the quote appears. "5 pages" does not match inside "15 pages". */
+function findQuote(message, quote) {
+	const needle = normalize(quote).replace(/^[\s.,;:!?]+|[\s.,;:!?]+$/g, "");
+	if (!needle) return [];
+	const pattern = new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu");
+	const spans = [];
+	for (const m of normalize(message).matchAll(pattern)) {
+		const start = m.index;
+		const end = start + m[0].length;
+		const cutsFront = isWordChar(message[start]) && isWordChar(message[start - 1]);
+		const cutsBack = isWordChar(message[end - 1]) && isWordChar(message[end]);
+		if (!cutsFront && !cutsBack) spans.push({
+			start,
+			end
+		});
+	}
+	return spans;
+}
 // backend/lib/guard.ts
 const HEDGE = [
 	"maybe",
@@ -148,9 +172,43 @@ const HEDGE = [
 	"baad mein",
 	"baad me"
 ].join("|");
-new RegExp(`(?<![\\w'])(?:${HEDGE})(?![\\w'])|\\d ?-?ish\\b`, "i");
-new RegExp(`^\\s*[,(-]\\s*(${HEDGE})\\s*(?:[.,;!?)\\n]|$)`, "i");
-new RegExp(`(?:^|[.,;!?\\n])\\s*(${HEDGE})\\s*,\\s*$`, "i");
+const HEDGE_RE = new RegExp(`(?<![\\w'])(?:${HEDGE})(?![\\w'])|\\d ?-?ish\\b`, "i");
+const HEDGE_ALONE_AFTER = new RegExp(`^\\s*[,(-]\\s*(${HEDGE})\\s*(?:[.,;!?)\\n]|$)`, "i");
+const HEDGE_ALONE_BEFORE = new RegExp(`(?:^|[.,;!?\\n])\\s*(${HEDGE})\\s*,\\s*$`, "i");
+const NEGATION_RE = /(?<![\w'])(?:no|not|without|never|none|except|excluding|instead of|skip|drop|avoid|remove|leave out|against|no longer|nahi|nahin|bina|cannot|(?:do|does|did|is|are|was|wo|ca|would|should)n'?t)(?![\w'])/i;
+const NOT_REALLY_NEGATION = /\b(?:(?:no|not)\s+(?:later|more|less|fewer|longer|only|just|problem)|not\s+(?:a|one)\s+(?:single\s+)?(?:day|page|rupee)|without\s+(?:fail|delay))\b/gi;
+const NEGATION_AFTER = /\bnahin?\b|(?:not|n'?t|nahi|nahin)\s+(?:be\s+)?(?:needed|required|necessary|important|confirmed|final(?:ised|ized)?|decided|ready|chahiye)\b/i;
+const VAGUE_RE = /\b(?:modern|quick(?:ly)?|fast|soon|asap|urgent(?:ly)?|nice|clean|professional|simple|premium|cheap|affordable|reasonable|good|great|cool|attractive|unique|jaldi|accha|achha|sasta|user[- ]?friendly|high[- ]quality|eye[- ]?catching|stunning|beautiful|sleek|elegant|stand out|make it pop)\b/i;
+const VAGUE_AMOUNT_RE = /\b(?:few|some|several|couple|many|multiple|low|small|tight|flexible|kuch)\b/i;
+const VAGUE_DATE_RE = /\b(?:(?:next|this|coming|end of(?: the)?) (?:week|month|quarter|year)|month end|year end)\b/i;
+/** Words that name no one person, or that nobody can check. */
+const VAGUE_IN_SLOT = {
+	approver: /\b(?:some(?:one|body)|any(?:one|body)|every(?:one|body)|koi|we all|committee|board|(?:the|our) (?:whole |entire )?team(?! lead))\b/i,
+	done: /\b(?:happy|satisfied)\b/i,
+	content: /\blater\b/i
+};
+const MONTH_RE = /\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/i;
+/** "10 days" and "Q2" have a number in them, but they are not a date. */
+const NOT_A_DATE = /\b\d+\s*-?\s*(?:hours?|days?|din|weeks?|haft[ae]|months?|mahin[ae])\b|\bq[1-4]\b/gi;
+const LISTS_PAGES = /\b(?:home|about|contact|services?|menu|gallery|shop|blog|faqs?|pricing|team)\b/i;
+/** "The budget is fixed" sounds firm, but it does not say how much. */
+function whatIsMissing(slot, said) {
+	const sums = said.replace(/\bone\b(?!\s+(?:thousand|hazaa?r|lakh|lac|crore))/gi, "");
+	if (slot === "budget" && !numbersIn(sums).length) return "there is no amount";
+	if (slot === "pages" && !numbersIn(said).length && !LISTS_PAGES.test(said)) return "there is no page count";
+	const dated = said.replace(NOT_A_DATE, "");
+	if (slot === "deadline" && !/\d/.test(dated) && !MONTH_RE.test(dated)) return "there is no exact date";
+}
+/** "I want a chatbot but I am not convinced" */
+const DOUBT_AFTER_BUT = /^[^.;!?]{0,40}?\b(?:but|lekin|magar)\b[^.;!?]*?\b(not (?:sure|convinced|certain|decided|final)|let'?s see|we'?ll see|depends|no budget)\b/i;
+const NO_ANSWER_RE = /\b(?:no|not|without|don'?t|haven'?t|hasn'?t|nahi|koi)\b.*\b(?:date|deadline|budget|limit|idea|figure|number|fixed|set|decided|decide|final|sure)\b|\b(?:date|deadline|budget)\b.*\bnahi\b|\b(?:to be|will be|yet to|need to|still) (?:be )?(?:discuss|decide|agree|confirm|final)/i;
+/** "and we need…" starts a fresh commitment, so an earlier "maybe" stops there. */
+const FRESH_START = /(?:\b(?:and|aur|so)\s+|:\s*)(?=(?:we|i|it|please|pls|must|need|want|have|let)\b)/gi;
+const lastEnd = (re, s) => {
+	let end = 0;
+	for (const m of s.matchAll(re)) end = m.index + m[0].length;
+	return end;
+};
 const NUMBER_WORDS = {
 	one: 1,
 	two: 2,
@@ -174,11 +232,199 @@ const NUMBER_WORDS = {
 	eighty: 80,
 	ninety: 90
 };
+const SCALE = {
+	k: 1e3,
+	thousand: 1e3,
+	hazar: 1e3,
+	hazaar: 1e3,
+	lakh: 1e5,
+	lac: 1e5,
+	crore: 1e7
+};
 const SCALES = "thousand|hazaa?r|lakh|lac|crore";
-new RegExp(`(\\d[\\d,]*(?:\\.\\d+)?)(?:\\s*(k|${SCALES})s?\\b)?`, "gi");
-new RegExp(`\\b(?:(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)[ -])?(${Object.keys(NUMBER_WORDS).join("|")})(?:\\s+(${SCALES})s?)?\\b`, "gi");
-new Set("a an the and or of for to in on by is are be with our we i my your you it its has have need needs want wants this that already will should can let please us client site website".split(" "));
+const DIGITS_RE = new RegExp(`(\\d[\\d,]*(?:\\.\\d+)?)(?:\\s*(k|${SCALES})s?\\b)?`, "gi");
+const WORDS_RE = new RegExp(`\\b(?:(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)[ -])?(${Object.keys(NUMBER_WORDS).join("|")})(?:\\s+(${SCALES})s?)?\\b`, "gi");
+/** Numbers in a text: "50k", "₹50,000", "50000" and "fifty thousand" all come out as 50000. */
+function numbersIn(s) {
+	const out = [];
+	for (const m of normalize(s).matchAll(DIGITS_RE)) {
+		const n = Number(m[1].replace(/,/g, ""));
+		out.push(Math.round(n * (m[2] ? SCALE[m[2].toLowerCase()] : 1) * 100) / 100);
+	}
+	for (const [, tens, word, scale] of normalize(s).toLowerCase().matchAll(WORDS_RE)) out.push(((tens ? NUMBER_WORDS[tens] : 0) + NUMBER_WORDS[word]) * (scale ? SCALE[scale] : 1));
+	return out;
+}
+const FILLER = new Set("a an the and or of for to in on by is are be with our we i my your you it its has have need needs want wants this that already will should can let please us client site website".split(" "));
+const contentWords = (s) => (normalize(s).toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => !FILLER.has(w));
+const sameWord = (a, b) => a === b || a.length > 3 && b.length > 3 && a.slice(0, 4) === b.slice(0, 4);
+const YES_RE = /^\W*(?:\d+[.)]\s*)?(?:yes|yep|yeah|yup|ok|okay|sure|correct|right|confirmed|haan|ji|theek)\b/i;
+/** Returns the reasons this fact cannot be Confirmed. An empty list means it passed. */
+function guard({ slot, value, message, start, end, context }) {
+	const text = normalize(message);
+	const quote = text.slice(start, end);
+	const reasons = [];
+	const breaks = /[;!?()]|\.(?!\d)|,(?!\d)|\s-\s(?!\d)|\s(?=(?:but|however|lekin|magar)\b)| {2,}/gi;
+	const clauseText = normalize(message.replace(/\r?\n/g, (m) => ";".repeat(m.length)));
+	const clauseStart = lastEnd(breaks, clauseText.slice(0, start));
+	const nextBreak = clauseText.slice(end).search(breaks);
+	const clauseEnd = nextBreak < 0 ? text.length : end + nextBreak;
+	const lead = text.slice(clauseStart, start);
+	const before = lead.slice(lastEnd(FRESH_START, lead));
+	const after = text.slice(end, clauseEnd).split(/\s(?:and|aur)\s/i)[0];
+	const restOfText = clauseText.slice(end);
+	const hedge = (before + quote).match(HEDGE_RE)?.[0] ?? after.match(HEDGE_RE)?.[0] ?? text.slice(end, clauseEnd).match(/\band see$/i)?.[0] ?? restOfText.match(HEDGE_ALONE_AFTER)?.[1] ?? restOfText.match(DOUBT_AFTER_BUT)?.[1] ?? clauseText.slice(0, clauseStart).match(HEDGE_ALONE_BEFORE)?.[1];
+	if (hedge) reasons.push(`unsure word: "${hedge.trim()}"`);
+	const valueSaysNo = NEGATION_RE.test(normalize(value));
+	const clean = (s) => s.replace(NOT_REALLY_NEGATION, "");
+	const negation = clean(before + quote).match(NEGATION_RE)?.[0] ?? clean(after).match(NEGATION_AFTER)?.[0];
+	if (negation && !valueSaysNo && !hedge) reasons.push(`the client said "${negation.trim()}"`);
+	const vagueText = slot === "deadline" || slot === "budget" || slot === "pages" || slot === "done" ? `${value} ${quote}` : value;
+	const vague = vagueText.match(VAGUE_RE)?.[0] ?? `${value} ${quote}`.match(VAGUE_IN_SLOT[slot] ?? /(?!)/)?.[0] ?? (slot === "pages" || slot === "budget" ? vagueText.match(VAGUE_AMOUNT_RE)?.[0] : void 0) ?? (slot === "deadline" ? vagueText.match(VAGUE_DATE_RE)?.[0] : void 0);
+	if (vague) reasons.push(`vague word: "${vague}"`);
+	const sentenceEnd = clauseText.slice(end).search(/[.!?;](?!\d)/);
+	if (sentenceEnd >= 0 && clauseText[end + sentenceEnd] === "?") {
+		const sentenceStart = lastEnd(/[.!?;](?!\d)/g, clauseText.slice(0, start));
+		const sentence = clauseText.slice(sentenceStart, end + sentenceEnd).trim();
+		const isPolite = /^(?:hi|hey|hello)?\W*(?:can|could|would|will) you (?:please )?(?:build|make|create|design|develop)\b/i.test(sentence);
+		const startsAsQuestion = /^(?:can|could|would|will|should|do|does|is|are|what|which|how|when|who)\b/i.test(sentence);
+		if (!isPolite && (startsAsQuestion || end + sentenceEnd === clauseEnd)) reasons.push("the client asked this as a question");
+	}
+	if (slot === "pages" || slot === "budget") {
+		const joined = /\d\s*(?:k|lakhs?)?\s*(?:-|to|or|ya|se)\s*(?:rs\.?|[$₹€£])?\s*\d/i;
+		const wholeClause = text.slice(clauseStart, clauseEnd);
+		if (joined.test(wholeClause) || /^\s*[,(-]?\s*(?:or|ya|maybe|perhaps|possibly|may be|shayad|up to)\s+(?:even\s+)?(?:rs\.?|[$₹€£])?\s*\d/i.test(text.slice(end)) || /^[^.;!?]{0,20}\b(?:could|might|may) be (?:fewer|more|less)\b/i.test(text.slice(end))) reasons.push("the client gave more than one number");
+	}
+	if (slot !== "features" && slot !== "design" && !/\d/.test(quote) && NO_ANSWER_RE.test(clean(quote))) reasons.push("the client has not decided this yet");
+	const support = YES_RE.test(quote) && context ? `${quote} ${context}` : quote;
+	const known = numbersIn(support);
+	const extra = numbersIn(value.replace(/\bone\b/gi, "")).filter((n) => !known.includes(n));
+	if (extra.length) reasons.push(`number not in the client's words: ${extra.join(", ")}`);
+	const words = contentWords(value).filter((w) => !/\d/.test(w) && !Object.hasOwn(NUMBER_WORDS, w));
+	const supportWords = contentWords(support);
+	const matched = words.filter((w) => supportWords.some((s) => sameWord(w, s)));
+	if (words.length && matched.length < words.length / 2) reasons.push("the quote does not say this");
+	const missing = reasons.length ? void 0 : whatIsMissing(slot, support);
+	if (missing) reasons.push(missing);
+	return reasons;
+}
 // backend/lib/merge.ts
+/** Words repeated more often than this are not checked one by one. It keeps odd input fast. */
+const MAX_USES = 40;
+/** Keeps a brief inside the limits in schema.ts, so a reply can always be added. */
+const MAX_FACTS = 150;
+const tidy = (s) => normalize(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+function sameValue(slot, a, b) {
+	if (tidy(a) === tidy(b)) return true;
+	if (slot !== "pages" && slot !== "budget") return false;
+	const [x, y] = [numbersIn(a), numbersIn(b)];
+	return x.length > 0 && x.length === y.length && x.every((n) => y.includes(n));
+}
+const SECOND_DOUBT = "a second AI thinks the client may not have settled this";
+/** Checks one AI fact against the real message. Only a fact with no reasons stays Confirmed. */
+function checkFact(fact, message, id, context) {
+	const spans = findQuote(message.text, fact.quote);
+	const reasons = [];
+	if (fact.status === "unclear") reasons.push(fact.note?.trim() || "the AI was not sure about this");
+	if (spans.length === 0) reasons.push("this quote is not in the client's message");
+	else if (spans.length > MAX_USES) reasons.push("these words are repeated too many times to check");
+	else for (const span of spans) reasons.push(...guard({
+		slot: fact.slot,
+		value: fact.value,
+		message: message.text,
+		...span,
+		context
+	}));
+	if (!reasons.length && fact.sure !== void 0 && fact.sure < .4) reasons.push(SECOND_DOUBT);
+	const span = spans[0];
+	return {
+		id,
+		slot: fact.slot,
+		value: fact.value.trim(),
+		aiStatus: fact.status,
+		status: reasons.length ? "unclear" : "confirmed",
+		reasons: [...new Set(reasons)],
+		source: span ? {
+			messageId: message.id,
+			quote: message.text.slice(span.start, span.end),
+			...span
+		} : null,
+		locked: false,
+		editedByYou: false,
+		...fact.sure !== void 0 && { sure: fact.sure }
+	};
+}
+/** Adds one message's facts to a brief and returns a new brief. */
+function addMessage(current, text, facts) {
+	const messages = current?.messages ?? [];
+	const message = {
+		id: `msg_${messages.length + 1}`,
+		text
+	};
+	const items = (current?.items ?? []).map((i) => ({ ...i }));
+	let conflicts = [...current?.conflicts ?? []];
+	let nextId = 1 + Math.max(0, ...items.map((i) => Number(/^i(\d+)$/.exec(i.id)?.[1] ?? 0)));
+	for (const fact of facts.slice(0, MAX_FACTS)) {
+		if (!fact.value.trim()) continue;
+		const linked = items.find((i) => i.id === fact.relatesTo && i.slot === fact.slot);
+		const question = current?.questions.find((q) => q.slot === fact.slot)?.text;
+		const context = [linked?.value, question].filter(Boolean).join(" ") || void 0;
+		const incoming = checkFact(fact, message, `i${nextId}`, context);
+		const value = incoming.value;
+		const target = linked ?? items.find((i) => i.slot === fact.slot && i.value !== null && sameValue(i.slot, i.value, value)) ?? (SINGLE_SLOTS.includes(fact.slot) ? items.find((i) => i.slot === fact.slot && (i.status !== "missing" || i.locked)) : void 0);
+		if (!target) {
+			items.push(incoming);
+			nextId++;
+			continue;
+		}
+		const agrees = target.value !== null && (sameValue(target.slot, target.value, value) || fact.relation === "same" && target === linked && !numbersIn(value).some((n) => !numbersIn(target.value).includes(n)));
+		const clash = () => {
+			conflicts = conflicts.filter((c) => c.itemId !== target.id);
+			conflicts.push({
+				itemId: target.id,
+				slot: target.slot,
+				oldValue: target.value ?? "To be confirmed",
+				newValue: value
+			});
+		};
+		const settle = () => {
+			conflicts = conflicts.filter((c) => c.itemId !== target.id);
+		};
+		if (target.locked) {
+			if (agrees) settle();
+			else clash();
+		} else if (agrees) {
+			if (incoming.status === "confirmed") {
+				if (target.status !== "confirmed") {
+					Object.assign(target, incoming, {
+						id: target.id,
+						value: target.value
+					});
+					settle();
+				}
+			} else if (target.status === "confirmed" && incoming.source) {
+				target.status = "unclear";
+				target.aiStatus = incoming.aiStatus;
+				target.reasons = incoming.reasons;
+			}
+		} else if (target.status !== "confirmed") {
+			if (incoming.status === "confirmed" || target.status === "missing" || fact.relation === "changes") {
+				Object.assign(target, incoming, { id: target.id });
+				settle();
+			} else target.reasons = [.../* @__PURE__ */ new Set([...target.reasons, `also said: "${value}"`])];
+		} else if (incoming.status === "confirmed" || fact.relation === "changes" || numbersIn(value).length > 0) {
+			clash();
+			if (target.source?.messageId !== message.id) target.aiStatus = "unclear";
+			target.status = "unclear";
+			target.reasons = [`the client said "${target.value}" and also "${value}"`];
+		} else target.reasons = [.../* @__PURE__ */ new Set([...target.reasons, `also said: "${value}"`])];
+	}
+	return refresh({
+		messages: [...messages, message],
+		items,
+		conflicts,
+		questions: []
+	});
+}
 /** Recalculates the gaps and questions. Call it after any change to the items. */
 function refresh(brief) {
 	const items = fillGaps(brief.items);
@@ -213,4 +459,4 @@ function editItem(brief, id, value) {
 		} : i)
 	});
 }
-export { SINGLE_SLOTS, editItem };
+export { SINGLE_SLOTS, addMessage, editItem };

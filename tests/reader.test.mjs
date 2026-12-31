@@ -1,7 +1,7 @@
 /* The page and the real backend code together, with only Gemini and the network left out. Run: node --test tests/reader.test.mjs
    Needs `npm install` in backend/ once. */
 import test from "node:test"; import assert from "node:assert/strict"; import { createRequire } from "node:module"; import { readFileSync, writeFileSync, mkdtempSync } from "node:fs"; import { tmpdir } from "node:os"; import { join } from "node:path"; import { pathToFileURL, fileURLToPath } from "node:url";
-import { bundle } from "./bundle.mjs"; import { carry, foundAny, readAI, safeToSend, show, toRules } from "../site/js/reader.js"; import { SAMPLES } from "../site/js/check.js";
+import { bundle } from "./bundle.mjs"; import { carry, foundAny, readAI, safeToSend, show, toRules } from "../site/js/reader.js"; import { SAMPLES, useModel } from "../site/js/check.js"; import { read } from "../site/js/model.js";
 
 const backend = new URL("../backend/", import.meta.url), { rolldown } = await import(pathToFileURL(createRequire(new URL("package.json", backend)).resolve("rolldown")));
 const job = await rolldown({ input: ["merge", "sample"].map((f) => fileURLToPath(new URL(`lib/${f}.ts`, backend))) }), { output } = await job.generate({ format: "esm" }), dir = mkdtempSync(join(tmpdir(), "br-")); output.forEach((o) => writeFileSync(join(dir, o.fileName.replace(/\.js$/, ".mjs")), o.code.replaceAll(/(from "\.\/[^"]+)\.js"/g, '$1.mjs"')));
@@ -54,3 +54,23 @@ test("the project itself listed as a feature is a known goal, and the features a
   assert.ok(only(b.runs[0].items.goal ? { items: Object.values(b.runs[0].items) } : b, "features").isGoal); assert.equal(b.questions.find((q) => q.id === "features").q, "What must people be able to do on it?");
   const u = "We need a site for our shop. Maybe a blog", c = show(await run([u], [[fact("features", "blog", "Maybe a blog", { status: "unclear" })]]), [u], {}); assert.ok(!Object.values(c.runs[0].items).some((i) => i.isGoal)); assert.match(c.questions.find((q) => q.id === "features").q, /blog/);
 });
+
+/* The AI stops after the first message. The rest of the work must still go on. */
+const down = async (status, error, work) => { const keep = globalThis.fetch; let calls = 0; globalThis.fetch = async (url, o) => { if (!url.endsWith("reply")) return keep(url, o); calls++; if (!status) throw new TypeError("offline"); return Response.json({ error }, { status }); }; useModel(read); try { return [await work(), () => calls]; } finally { globalThis.fetch = keep; useModel(null); } };
+const FIRST = "We need online booking. Maybe a blog later. Budget is around 40k. We want it live soon.", FACTS = [fact("features", "online booking"), fact("features", "a blog", "Maybe a blog later", { status: "unclear", note: "an idea for later" }), fact("budget", "around 40k", "around 40k", { status: "unclear", note: "a rough amount" }), fact("deadline", "soon", "soon", { status: "unclear", note: "no date" })];
+test("a reply is still read when the AI is busy, broken or offline", async () => {
+  const h1 = await run([FIRST], [FACTS]), texts = [FIRST, "Budget is 45,000 rupees. 5 pages is enough. It has to go live on 1 March 2027. My sister Meera approves everything. Yes, add the blog."];
+  for (const status of [429, 502, 504, 500, 0]) { const [h] = await down(status, "busy", () => readAI(texts, {}, h1)), b = show(h, texts, {});
+    assert.equal(h.length, 2); assert.equal(h[1].here, true); for (const [slot, val] of [["budget", /45,000/], ["pages", /5 pages/i], ["deadline", /1 March 2027/], ["approver", /Meera/]]) { assert.equal(only(b, slot).s, "yes", slot); assert.match(only(b, slot).val, val); }
+    assert.equal(by(b, "features").length, 2); assert.ok(by(b, "features").every((x) => x.s === "yes")); assert.match(only(b, "budget").why, /Our own model found this/); for (const x of b.items) if (x.quote) assert.equal(texts[x.source].slice(x.start, x.end), x.quote); }
+});
+test("without the AI, an edit still wins, a no is a no, and a different answer becomes a question", async () => {
+  const h1 = await run(["We need 5 pages and online booking. Maybe a blog later."], [[fact("pages", "5 pages"), fact("features", "online booking"), FACTS[1]]]), id = only(h1[0], "pages").id, texts = [h1[0].messages[0].text, "Make it 7 pages. No blog."];
+  const [h] = await down(429, "busy", () => readAI(texts, {}, h1)), b = show(h, texts, {}); assert.equal(only(b, "pages").s, "maybe"); assert.ok(b.questions.some((q) => q.id === "pages")); assert.ok(by(b, "features").some((x) => /no blog/i.test(x.val) && x.s === "yes")); assert.equal(by(b, "features").length, 2);
+  const e = { [id]: { val: "6 pages", slot: "pages", saw: "5 pages" } }, [k] = await down(429, "busy", () => readAI(texts, e, h1)); assert.equal(only(show(k, texts, e), "pages").val, "6 pages");
+});
+test("the AI takes over again for the next reply, and our mark is never sent", async () => {
+  const h1 = await run([FIRST], [FACTS]), t2 = [FIRST, "Budget is 45,000 rupees."], [h2] = await down(502, "busy", () => readAI(t2, {}, h1)), h3 = await run([...t2, "We need 5 pages"], [[fact("pages", "5 pages")]], {}, h2);
+  assert.equal(sent.length, 1); assert.equal("here" in sent[0].brief, false); assert.equal(h3.at(-1).here, undefined); assert.equal(only(show(h3, [...t2, "We need 5 pages"], {}), "budget").val, "45,000 rupees");
+});
+test("a full brief still says so, instead of being read by our model", async () => { const h1 = await run([FIRST], [FACTS]); await assert.rejects(down(413, "This brief is full. Start a new message.", () => readAI([FIRST, "5 pages"], {}, h1)), /full/); });

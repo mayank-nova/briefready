@@ -141,14 +141,16 @@ export function analyze(raw, source = 0) {
   if (goal && find(/\b(?:with|that has|including)\s+(.+)$/i, goal.text) && FEATURE.test(find(/\b(?:with|that has|including)\s+(.+)$/i, goal.text)[1])) {
     const m = find(/\b(?:with|that has|including)\s+(.+)$/i, goal.text), at = goal.start + m.index + m[0].length - m[1].length; feats.unshift({ start: at, end: goal.end, text: text.slice(at, goal.end), sentence: goal.sentence });
   }
+  /* The words to circle: the doubtful ones, or the whole sentence when only our model doubts it. */
+  const whole = (c) => [{ start: c.start, end: c.end, text: c.text }], circle = (c) => (hedged(c).length || !model ? hedged(c) : whole(c));
   const isOut = (c) => { const n = find(NEVER, c.text), f = find(FEATURE, c.text); return n && (f ? n.index < f.index : extra.has(c) && n.index < 12); };
   const question = (c) => asked(c) && !POLITE.test(c.text), open = (c) => hedged(c).length || question(c) || firmness(c) < (extra.has(c) ? SURE : isOut(c) ? 0 : DOUBT);
   const softWhy = (c) => (hedged(c).length ? `They said ${quoteList(hedged(c))}, so it is not agreed yet.` : question(c) ? "They asked this as a question, so it is not agreed yet." : UNSETTLED);
   const out = feats.filter((c) => isOut(c) && !open(c)), soft = feats.filter((c) => !out.includes(c) && open(c)), firm = feats.filter((c) => !out.includes(c) && !soft.includes(c));
   const join = (list) => ({ val: list.map((c) => tidy(c.text)).join("; "), more: list.slice(1).map((c) => ({ quote: c.text, start: c.start, end: c.end })) });
   if (firm.length) set("features", "yes", firm[0], "A plain request with no maybe in it.", [], join(firm));
-  else if (soft.length) set("features", "maybe", soft[0], softWhy(soft[0]), soft.flatMap(hedged), join(soft));
-  if (firm.length && soft.length) set("extras", "maybe", soft[0], softWhy(soft[0]), soft.flatMap(hedged), { name: "Extras", ...join(soft) });
+  else if (soft.length) set("features", "maybe", soft[0], softWhy(soft[0]), soft.flatMap(circle), join(soft));
+  if (firm.length && soft.length) set("extras", "maybe", soft[0], softWhy(soft[0]), soft.flatMap(circle), { name: "Extras", ...join(soft) });
   if (out.length) set("excluded", "yes", out[0], "The client ruled this out.", [], { name: "Not included", ...join(out) });
 
   /* Content: who supplies the logo, the text and the photos */
@@ -185,11 +187,11 @@ export function analyze(raw, source = 0) {
   /* What only our model noticed, and what it doubts */
   const found = Object.values(items);
   if (items.features && feats.every((c) => extra.has(c))) items.features.model = true;
-  for (const x of found) if (x.s === "yes" && !["goal", "features", "excluded", "revisions", "pages", "budget"].includes(x.id)) { const c = ok.find((y) => y.start === x.start && y.end === x.end); if (c && firmness(c) < DOUBT) Object.assign(x, { s: "maybe", why: UNSETTLED }); }
+  for (const x of found) if (x.s === "yes" && !["goal", "features", "excluded", "revisions", "pages", "budget"].includes(x.id)) { const c = ok.find((y) => y.start === x.start && y.end === x.end); if (c && firmness(c) < DOUBT) Object.assign(x, { s: "maybe", why: UNSETTLED, vague: whole(c) }); }
   for (const [slot, id, lacking] of FILLS) { if (items[id]) continue;
     const c = ok.filter((y) => y !== goal && about(y, slot) >= TOPIC).sort((a, b) => about(b, slot) - about(a, slot))[0]; if (!c) continue;
     const sure = !lacking && firmness(c) >= SURE && !hedged(c).length && !asked(c) && !old(c) && (id !== "signoff" || (PERSON.test(c.text) && !GROUP.test(c.text)));
-    set(id, sure ? "yes" : "maybe", c, sure ? "The client said this plainly." : lacking || UNSETTLED, hedged(c), { model: true }); }
+    set(id, sure ? "yes" : "maybe", c, sure ? "The client said this plainly." : lacking || UNSETTLED, sure ? [] : circle(c), { model: true }); }
 
   const contacts = [...all(/(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, text).map((m) => ({ type: "email", m })), ...all(/(?<![\w.])\+?\d[\d ()-]{8,}\d(?!\w)/g, text).filter((m) => { const d = m[0].replace(/\D/g, ""); return d.length >= 10 && d.length <= 15; }).map((m) => ({ type: "phone", m }))]
     .map(({ type, m }) => ({ type, text: m[0], start: m.index, end: m.index + m[0].length, source }));

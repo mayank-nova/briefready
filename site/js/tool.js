@@ -1,7 +1,7 @@
 /* The checker page. One state object is drawn as three views: Message, Brief and Questions.
-   S.ai holds the backend's briefs when AI read the text. Without it the built-in rules do the whole check. */
-import * as M from "./motion.js"; import { build, mask, FIELD_IDS, SAMPLES, MAX, TBC, WORD, ASK, useModel } from "./check.js"; import { read } from "./model.js"; import { carry, foundAny, readAI, show as fromAI, toRules } from "./reader.js";
-import { $, $$, esc, st, RING, CROSS, counts, rollCounts, questionList, watchLeads, press, settle, read, write } from "./ui.js";
+   S.ai holds the backend's briefs when AI read the text. Without it the built-in rules and our own small model do the whole check. */
+import * as M from "./motion.js"; import { build, mask, FIELD_IDS, SAMPLES, MAX, TBC, WORD, ASK, useModel } from "./check.js"; import { read as ownModel } from "./model.js"; import { carry, foundAny, readAI, show as fromAI, toRules } from "./reader.js";
+import { $, $$, esc, st, RING, CROSS, counts, rollCounts, questionList, watchLeads, press, settle, read, write } from "./ui.js"; useModel(ownModel);
 
 const NOW = "br-now", SAVED = "br-saved", AI = "br-ai", VIEWS = ["message", "brief", "questions"];
 const blank = () => ({ id: Date.now().toString(36), msg: "", replies: [], edits: {}, title: "", ticks: [], sample: "", ai: null });
@@ -58,7 +58,7 @@ const lines = watchLeads($("#desk"));
 function drawMessage() {
   $("#paste").hidden = !!S; if (S) editingMsg = false; $("#keepMsg").hidden = true; $("#letterBox").hidden = $("#below").hidden = !S; if (!S) { $("#letter").innerHTML = ""; return; }
   const warn = B.runs[0].warnings.length, miss = B.forgot || FIELD_IDS.filter((id) => !B.runs[0].items[id]).map((id) => B.items.find((x) => x.id === id).name.toLowerCase());
-  $("#letter").innerHTML = `<p class="readby">${S.ai ? "Read by AI. Every quote is checked against the message." : "Checked with built-in rules, without AI."}</p><div class="letter-text raw" data-src="0">${marked(0)}</div><div class="notes">${notes(0)}</div>${warn ? `<p class="warnbox">The crossed-out line gives orders to a computer, so it is not in your brief. Ask your client about it.</p>` : ""}${miss.length ? `<p class="d-forgot"><b>They forgot to say:</b> ${miss.join(", ")}.</p>` : ""}<div class="acts"><button type="button" class="btn plain" data-new><span class="lab">New message</span></button><button type="button" class="link" data-edit-msg>Edit the message</button></div>`;
+  $("#letter").innerHTML = `<p class="readby">${S.ai ? "Read by AI. Every quote is checked against the message." : "Checked in your browser by our own small model and rules."}</p><div class="letter-text raw" data-src="0">${marked(0)}</div><div class="notes">${notes(0)}</div>${warn ? `<p class="warnbox">The crossed-out line gives orders to a computer, so it is not in your brief. Ask your client about it.</p>` : ""}${miss.length ? `<p class="d-forgot"><b>They forgot to say:</b> ${miss.join(", ")}.</p>` : ""}<div class="acts"><button type="button" class="btn plain" data-new><span class="lab">New message</span></button><button type="button" class="link" data-edit-msg>Edit the message</button></div>`;
   const s = SAMPLES.find((x) => x.id === S.sample);
   $("#below").innerHTML = S.replies.map((_, i) => `<article class="reply onpaper"><div class="slip-top"><h3>${S.replies.length > 1 ? `Reply ${i + 1}` : "The client’s reply"}</h3><button type="button" class="x" data-drop="${i}" aria-label="Remove reply ${i + 1}">${CROSS}</button></div><div class="letter-text raw" data-src="${i + 1}">${marked(i + 1)}</div><div class="notes">${notes(i + 1)}</div>${still(i + 1)}</article>`).join("")
     + `<section class="reply onpaper next" id="next" aria-labelledby="nexth"></section>`
@@ -141,12 +141,12 @@ $("#paste").addEventListener("submit", (e) => {
   f.readOnly = true; if (ai) M.toast("Reading the message. This can take a few seconds.");
   M.progress($("#go"), 1100, (got) => {
     f.readOnly = false; if (S !== was || (again && !editingMsg)) return; /* they opened something else while waiting */
-    const failed = got?.error; if (failed && again?.ai) return problem(f, box, `${failed} Your brief is unchanged.`);
+    const failed = got?.error; if (failed && again?.ai) return problem(f, box, `${failed} Your brief is unchanged. To go on now, switch off “Read with AI”.`);
     if (problem(f, box, ai && !failed && foundAny(got) ? "" : nothing())) return;
     const old = again ? snap() : null, s = SAMPLES.find((x) => x.text === text); editingMsg = false; if (old?.sample && !s) old.title = ""; if (!old) { store.order = []; store.gone = []; store.text = {}; }
     if (old) old.edits = failed ? old.edits : ai ? carry(old.edits) : toRules(old.edits);
     go("message"); open({ ...(old || {}), msg: text, sample: s ? s.id : "", ai: ai && !failed ? got : null });
-    M.toast(failed ? `${failed} The built-in rules checked it instead.` : "Checked. " + tally(), !failed);
+    M.toast(failed ? `${failed} Our own model checked it instead.` : "Checked. " + tally(), !failed);
   }, ai ? readAI([text, ...(again ? S.replies : [])]).catch((x) => ({ error: x.message })) : null);
 });
 $("#msg").addEventListener("input", () => { if (!$("#msgErr").hidden) problem($("#msg"), $("#msgErr"), ""); });
@@ -173,12 +173,12 @@ $("#below").addEventListener("submit", (e) => {
     f.readOnly = false; if (S !== was || S.replies !== had) return;
     if (got?.error) { $("#rep").value = text; problem($("#rep"), $("#repErr"), `${got.error} Nothing was changed.`); return; }
     S.replies = [...had, text]; if (got) S.ai = got; refresh(); draw(); const n = moved().length;
-    M.toast(n ? `Reply added. ${n} ${n === 1 ? "detail" : "details"} changed.` : "Reply added. It changed nothing in the brief."); $("#nexth").focus({ preventScroll: true }); $("#below article:last-of-type").scrollIntoView({ block: "start", behavior: M.calm() ? "instant" : "smooth" });
+    const say = got?.at(-1).here ? "The AI was not available, so our own model read this reply. " : "Reply added. "; M.toast(n ? `${say}${n} ${n === 1 ? "detail" : "details"} changed.` : `${say}It changed nothing in the brief.`); $("#nexth").focus({ preventScroll: true }); $("#below article:last-of-type").scrollIntoView({ block: "start", behavior: M.calm() ? "instant" : "smooth" });
   }, S.ai ? readAI([S.msg, ...had, text], S.edits, S.ai).catch((x) => ({ error: x.message })) : null);
 });
 
 /* AI on or off. Off means the text never leaves the browser. */
-const paintAI = (on) => { $("#ai").setAttribute("aria-checked", on); $("#aiHint").textContent = on ? "Your message goes to Google’s Gemini, without its emails and phone numbers. Google may use it to improve its products, so switch this off for private messages." : "Plain rules check it in your browser. Nothing is sent."; };
+const paintAI = (on) => { $("#ai").setAttribute("aria-checked", on); $("#aiHint").textContent = on ? "Your message goes to Google’s Gemini, without its emails and phone numbers. Google may use it to improve its products, so switch this off for private messages." : "Our own small model checks it in your browser. Nothing is sent."; };
 $("#ai").addEventListener("click", () => { const on = !useAI(); paintAI(on); write(AI, on); heads(); });
 
 $("#keepMsg").addEventListener("click", () => { editingMsg = false; problem($("#keepMsg"), $("#msgErr"), ""); drawMessage(); dock(); settle(); $("[data-edit-msg]").focus(); });

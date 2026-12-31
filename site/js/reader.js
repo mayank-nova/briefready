@@ -1,6 +1,6 @@
 /* Joins the page to the backend in /backend. It sends the text, then turns the backend's brief into the shape this page draws.
    history = one backend brief per text: [after the message, after reply 1, ...]. A person's edits are laid on top and never sent. */
-import { editItem, SINGLE_SLOTS } from "./brief.js"; import { analyze, ask, ASK, build, TBC, WORD } from "./check.js";
+import { addMessage, editItem, SINGLE_SLOTS } from "./brief.js"; import { analyze, ask, ASK, build, TBC, WORD } from "./check.js";
 
 const SLOT = { features: ["features", "Features"], pages: ["pages", "Pages"], deadline: ["deadline", "Deadline"], budget: ["budget", "Budget"], content: ["content", "Content"], approver: ["signoff", "Sign-off"], done: ["done", "What counts as finished"], design: ["design", "Design"] };
 const STATUS = { confirmed: "yes", unclear: "maybe", missing: "no" };
@@ -18,7 +18,20 @@ async function post(path, body) {
   try { r = await fetch("/api/" + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(40_000) }); data = await r.json(); } catch { /* handled below */ }
   if (r?.ok && Array.isArray(data?.items)) return data;
   /* 413, 429 and 5xx gateway texts are written for users. A 500 is about setup, so visitors get a plain line instead. */
-  throw new Error([413, 429, 502, 504].includes(r?.status) && data?.error ? data.error : "The AI reader is not available right now.");
+  throw Object.assign(new Error([413, 429, 502, 504].includes(r?.status) && data?.error ? data.error : "The AI reader is not available right now."), { full: r?.status === 413 });
+}
+
+/* When the AI cannot read a reply, the browser's own checker reads it, so the work never stops. Its findings go through
+   the same merge code as the AI's: an edit still wins, and two different answers still become a question. */
+const KEY = /(?!(?:want|need|have|please|site|website|page|pages|should|must|able|online|customers|people|users|visitors|with|that|this|from|they|their|would|could|maybe|also|include|definitely)\b)\p{L}{4,}/giu, keys = (t) => (low(t || "").match(KEY) || []).map((w) => w.replace(/s$/, ""));
+function readHere(last, text) {
+  const facts = Object.values(analyze(text).items).filter((x) => x.id !== "goal" && x.id !== "revisions").flatMap((x) => [x, ...(x.more || [])].map((c) => {
+    const slot = { signoff: "approver", extras: "features", excluded: "features" }[x.id] || x.id, status = x.s === "yes" ? "confirmed" : "unclear", said = keys(c.quote);
+    const open = last.items.filter((i) => i.slot === slot && i.status === "unclear" && i.value), old = slot === "features" ? open.find((i) => keys(i.value).some((w) => said.includes(w))) : status === "confirmed" && !SINGLE_SLOTS.includes(slot) && open.length === 1 ? open[0] : null;
+    return { slot, value: x.more ? c.quote.replace(/[.!]+$/, "") : x.val, quote: c.quote, status, note: status === "unclear" ? x.why.replace(/[.]$/, "") : null, relatesTo: old?.id ?? null, relation: old ? (slot === "features" && x.id !== "excluded" ? "same" : "changes") : "none" };
+  }));
+  const next = addMessage(last, text, facts), id = next.messages.at(-1).id;
+  return { ...next, here: true, items: next.items.map((i) => (i.source?.messageId === id && i.aiStatus === "confirmed" ? { ...i, aiStatus: i.status } : i)) };
 }
 
 /* Reads every text that `history` does not cover yet, in order. */
@@ -26,7 +39,9 @@ export async function readAI(texts, edits = {}, history = []) {
   const all = [...history];
   for (const t of texts.slice(all.length)) {
     const text = safeToSend(t), last = all.at(-1);
-    all.push(await (last ? post("reply", { brief: { ...last, questions: withEdits(last, edits).brief.questions }, reply: text }) : post("analyze", { text })));
+    if (!last) { all.push(await post("analyze", { text })); continue; }
+    const { here, ...brief } = { ...last, questions: withEdits(last, edits).brief.questions };
+    all.push(await post("reply", { brief, reply: text }).catch((x) => { if (x.full) throw x; return readHere(brief, text); }));
   }
   return all;
 }
@@ -64,19 +79,20 @@ function vagueWords(item, text, at) {
     .map((h) => ({ start: from + h.i, end: from + h.i + h.n })).sort((a, b) => a.start - b.start);
   return (hits.length ? hits : [at]).map((h) => ({ ...h, text: text.slice(h.start, h.end) }));
 }
-function why(item) {
+function why(item, here) {
   const said = curly(item.reasons.join("; ")), dot = (t) => cap(t) + (/[.!?”]$/.test(t) ? "" : ".");
   if (item.status === "missing") return "The client has not mentioned this.";
+  if (item.status === "confirmed" && here) return "Our own model found this, and the quote matches the message." + (said ? " " + dot(said) : "");
   if (item.status === "confirmed") return (item.sure === undefined ? "The AI found this, and the quote matches the message." : "Two AI checks agree, and the quote matches the message.") + (said ? " " + dot(said) : "");
   if (said.startsWith("a second AI")) return `One AI called this confirmed, but ${said}.`;
   return item.aiStatus === "confirmed" ? `The AI called this confirmed. Our check did not: ${said}.` : dot(said);
 }
 
-function line(item, texts) {
+function line(item, texts, history) {
   const [kind, name] = SLOT[item.slot], source = item.source ? Number(item.source.messageId.slice(4)) - 1 : undefined, text = texts[source], s = STATUS[item.status];
   /* The page only shows a quote it can cut out of the real text itself. */
   const at = item.source && text?.slice(item.source.start, item.source.end) === item.source.quote ? { start: item.source.start, end: item.source.end } : null;
-  return { id: item.id, slot: item.slot, kind, name, s, val: item.value ? cap(item.value) : TBC, why: why(item), reasons: item.reasons.map(curly), vague: at && s === "maybe" ? vagueWords(item, text, at) : [], quote: at ? item.source.quote : null, ...(at && { ...at, source }) };
+  return { id: item.id, slot: item.slot, kind, name, s, val: item.value ? cap(item.value) : TBC, why: why(item, history?.[source]?.here), reasons: item.reasons.map(curly), vague: at && s === "maybe" ? vagueWords(item, text, at) : [], quote: at ? item.source.quote : null, ...(at && { ...at, source }) };
 }
 
 /* A reply can disagree with an older answer. The backend keeps the older one, so the words that clash are found here to be circled. */
@@ -84,7 +100,7 @@ function clashes(history, i, texts) {
   const seen = history[i - 1]?.conflicts || [];
   return i ? history[i].conflicts.filter((c) => !seen.some((s) => s.itemId === c.itemId && s.newValue === c.newValue)).flatMap((c) => {
     const start = low(texts[i]).indexOf(low(c.newValue)), item = history[i].items.find((x) => x.id === c.itemId); if (start < 0 || !item) return [];
-    const at = { start, end: start + c.newValue.length }, quote = texts[i].slice(at.start, at.end); return [{ ...line(item, texts), ...at, source: i, s: "maybe", quote, vague: [{ ...at, text: quote }], against: c.oldValue }];
+    const at = { start, end: start + c.newValue.length }, quote = texts[i].slice(at.start, at.end); return [{ ...line(item, texts, history), ...at, source: i, s: "maybe", quote, vague: [{ ...at, text: quote }], against: c.oldValue }];
   }) : [];
 }
 /* Sometimes the AI lists the project itself as a feature. Then the goal is known and the features are still to be asked for. */
@@ -95,8 +111,8 @@ export function show(history, texts, edits) {
   const base = history.at(-1), { brief, mine } = withEdits(base, edits), rules = build(texts[0], texts.slice(1), edits), rule = (id) => rules.items.find((x) => x.id === id);
   const items = brief.items.map((item) => {
     const m = mine[item.id];
-    if (m) return { ...line(m.item, texts), id: m.key, val: item.value, s: "yes", mine: true, vague: [], latest: m.now, why: "You filled this in.", ...(m.now !== null && m.now !== m.saw && { note: `The client’s latest answer is “${m.now}”.`, clash: m.now }) };
-    const x = { ...line(item, texts), latest: latest(base, item) }, clash = base.conflicts.find((c) => c.itemId === item.id), was = history.map((b) => b.items.find((i) => i.id === item.id)?.value).findLast((v) => v && v !== item.value);
+    if (m) return { ...line(m.item, texts, history), id: m.key, val: item.value, s: "yes", mine: true, vague: [], latest: m.now, why: "You filled this in.", ...(m.now !== null && m.now !== m.saw && { note: `The client’s latest answer is “${m.now}”.`, clash: m.now }) };
+    const x = { ...line(item, texts, history), latest: latest(base, item) }, clash = base.conflicts.find((c) => c.itemId === item.id), was = history.map((b) => b.items.find((i) => i.id === item.id)?.value).findLast((v) => v && v !== item.value);
     return { ...x, ...(clash && { clash: clash.newValue }), ...(was && { was: { val: was } }) };
   });
   const goal = rule("goal").s === "no" ? [] : [rule("goal")], all = [...goal, ...items, rule("revisions")], num = (s) => all.filter((x) => x.s === s).length;
@@ -104,7 +120,7 @@ export function show(history, texts, edits) {
   const extra = ask([...(brief.questions.some((q) => q.slot === "design") ? [] : goal), rule("revisions")]);
   const asked = brief.questions.map((q) => { const open = brief.items.find((i) => i.slot === q.slot && i.status !== "confirmed"), name = SLOT[q.slot][1];
     return { id: q.slot, q: items.some((x) => x.slot === q.slot && isGoal(x, rule("goal"))) ? ASK.features : curly(q.text), why: brief.conflicts.some((c) => c.slot === q.slot) ? `Two answers for ${low(name)}` : `${name} ${name === "Features" || name === "Pages" ? "are" : "is"} ${low(WORD[STATUS[open?.status] || "maybe"])}` }; });
-  const runs = texts.map((_, i) => { const own = rules.runs[i], mark = history[i].items.map((x) => line(x, texts)).filter((x) => x.source === i).map((x) => (isGoal(x, own.items.goal) ? { ...x, isGoal: true } : x)), odd = clashes(history, i, texts);
+  const runs = texts.map((_, i) => { const own = rules.runs[i], mark = history[i].items.map((x) => line(x, texts, history)).filter((x) => x.source === i).map((x) => (isGoal(x, own.items.goal) ? { ...x, isGoal: true } : x)), odd = clashes(history, i, texts);
     return { ...own, items: Object.fromEntries([...["goal", "revisions"].map((id) => own.items[id]).filter(Boolean), ...mark, ...odd].map((x) => [x.id, x])) }; });
   return { items: all, texts, runs, warnings: rules.warnings, contacts: rules.contacts, counts: { yes: num("yes"), maybe: num("maybe"), no: num("no") },
     forgot: [...history[0].items.filter((i) => i.status === "missing").map((i) => low(SLOT[i.slot][1])), ...(rules.runs[0].items.revisions ? [] : ["revisions"])],

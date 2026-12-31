@@ -1,4 +1,4 @@
-import test from "node:test"; import assert from "node:assert/strict"; import { readFileSync } from "node:fs";
+import test from "node:test"; import assert from "node:assert/strict"; import { readFileSync, readdirSync } from "node:fs"; import { execFileSync } from "node:child_process"; import { fileURLToPath } from "node:url";
 import { build, SAMPLES, useModel } from "../site/js/check.js"; import { read } from "../site/js/model.js"; import { PATTERNS } from "../model/sentences.mjs"; import { measure } from "./compare/no-ai.mjs";
 const states = (b) => b.items.map((x) => `${x.id} ${x.s} ${x.val}`), withModel = (m, r = []) => { useModel(read); const b = build(m, r); useModel(null); return b; }, get = (m, id, r) => withModel(m, r).items.find((x) => x.id === id);
 
@@ -20,3 +20,4 @@ test("our model did not learn from the test messages", async () => {
 });
 test("on test set 1 our model keeps finding more than the rules, with nothing extra confirmed wrongly", async () => { const a = (await measure(1, false)).n, b = (await measure(1, true)).n; assert.ok(b.found >= 74, `found ${b.found}`); assert.ok(b.found > a.found && b.wrong <= a.wrong && b.kept >= a.kept); });
 test("the model stays small and fast", () => { assert.ok(readFileSync(new URL("../site/js/weights.js", import.meta.url)).length < 110_000); const long = "We need a shop and a blog, maybe with chat. ".repeat(130), t = performance.now(); withModel(long.slice(0, 6000)); assert.ok(performance.now() - t < 1500); });
+test("every script on the website can be loaded, and the check page uses our model", () => { const dir = fileURLToPath(new URL("../site/js/", import.meta.url)); for (const f of readdirSync(dir)) execFileSync(process.execPath, ["--check", dir + f], { stdio: "pipe" }); assert.match(readFileSync(dir + "tool.js", "utf8"), /useModel\(ownModel\)/); });
