@@ -1,0 +1,1151 @@
+{
+ "ran": "2026-12-31",
+ "site": "https://brief-ready.duckdns.org",
+ "totals": {
+  "ask": 38,
+  "askFound": 37,
+  "aiWrong": 6,
+  "rulesWrong": 0,
+  "ourWrong": 0,
+  "firm": 55,
+  "firmFound": 55,
+  "aiKept": 54,
+  "rulesKept": 54,
+  "ourKept": 54,
+  "secondRan": 60,
+  "items": 104,
+  "badQuotes": 0,
+  "shownBadQuotes": 0
+ },
+ "rows": [
+  {
+   "message": 1,
+   "slot": "pages",
+   "words": "5 pages",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.9203720214248107,
+   "why": []
+  },
+  {
+   "message": 1,
+   "slot": "budget",
+   "words": "40,000",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.9161998647095517,
+   "why": []
+  },
+  {
+   "message": 1,
+   "slot": "deadline",
+   "words": "early as possible",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "vague timescale",
+    "there is no exact date"
+   ]
+  },
+  {
+   "message": 2,
+   "slot": "features",
+   "words": "pay fees",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.91467332228354,
+   "why": []
+  },
+  {
+   "message": 2,
+   "slot": "budget",
+   "words": "budget is fixed",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "no specific amount provided",
+    "there is no amount"
+   ]
+  },
+  {
+   "message": 2,
+   "slot": "deadline",
+   "words": "20 February",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.9615761111703872,
+   "why": []
+  },
+  {
+   "message": 3,
+   "slot": "features",
+   "words": "booking",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.8511955715389595,
+   "why": []
+  },
+  {
+   "message": 3,
+   "slot": "deadline",
+   "words": "branch opens",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "branch opening date not specified",
+    "there is no exact date"
+   ]
+  },
+  {
+   "message": 3,
+   "slot": "approver",
+   "words": "from our team",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "specific person not named",
+    "vague word: \"Someone\""
+   ]
+  },
+  {
+   "message": 4,
+   "slot": "pages",
+   "words": "Home",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.8304324872767619,
+   "why": []
+  },
+  {
+   "message": 4,
+   "slot": "approver",
+   "words": "Rohan",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.9274924452699641,
+   "why": []
+  },
+  {
+   "message": 4,
+   "slot": "design",
+   "words": "premium",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "vague word",
+    "vague word: \"premium\""
+   ]
+  },
+  {
+   "message": 5,
+   "slot": "features",
+   "words": "order",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.9010037395934237,
+   "why": []
+  },
+  {
+   "message": 5,
+   "slot": "budget",
+   "words": "30 hazar",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.8177607395884754,
+   "why": []
+  },
+  {
+   "message": 5,
+   "slot": "deadline",
+   "words": "jaldi",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "vague word",
+    "vague word: \"jaldi\""
+   ]
+  },
+  {
+   "message": 6,
+   "slot": "features",
+   "words": "shop",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.9485323046369123,
+   "why": []
+  },
+  {
+   "message": 6,
+   "slot": "budget",
+   "words": "last year",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "past figures",
+    "there is no amount"
+   ]
+  },
+  {
+   "message": 6,
+   "slot": "content",
+   "words": "photos",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.8963972506787697,
+   "why": []
+  },
+  {
+   "message": 7,
+   "slot": "features",
+   "words": "gallery",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.8437608790908783,
+   "why": []
+  },
+  {
+   "message": 7,
+   "slot": "pages",
+   "words": "6 pages",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "rough estimate",
+    "unsure word: \"Around\""
+   ]
+  },
+  {
+   "message": 7,
+   "slot": "deadline",
+   "words": "summer",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "vague time frame",
+    "there is no exact date"
+   ]
+  },
+  {
+   "message": 8,
+   "slot": "features",
+   "words": "download forms",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.9432391238770312,
+   "why": []
+  },
+  {
+   "message": 8,
+   "slot": "budget",
+   "words": "decent",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "rough amount",
+    "there is no amount"
+   ]
+  },
+  {
+   "message": 8,
+   "slot": "deadline",
+   "words": "1 June",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.9649910423485691,
+   "why": []
+  },
+  {
+   "message": 9,
+   "slot": "pages",
+   "words": "One page",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.9416386522158052,
+   "why": []
+  },
+  {
+   "message": 9,
+   "slot": "budget",
+   "words": "800",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.8222666400551896,
+   "why": []
+  },
+  {
+   "message": 9,
+   "slot": "done",
+   "words": "happy",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "subjective definition of finished",
+    "vague word: \"happy\""
+   ]
+  },
+  {
+   "message": 10,
+   "slot": "features",
+   "words": "appointments",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.8448292900772747,
+   "why": []
+  },
+  {
+   "message": 10,
+   "slot": "features",
+   "words": "blog",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "expressed as a maybe",
+    "unsure word: \"Maybe\""
+   ]
+  },
+  {
+   "message": 10,
+   "slot": "approver",
+   "words": "approve",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.9328088714795971,
+   "why": []
+  },
+  {
+   "message": 11,
+   "slot": "features",
+   "words": "online payments",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.9472067768427352,
+   "why": []
+  },
+  {
+   "message": 11,
+   "slot": "budget",
+   "words": "not an issue",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "vague amount",
+    "there is no amount"
+   ]
+  },
+  {
+   "message": 11,
+   "slot": "deadline",
+   "words": "Q2",
+   "answer": "ask",
+   "ai": "confirmed",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": 0.6717015339817541,
+   "why": [
+    "there is no exact date"
+   ]
+  },
+  {
+   "message": 12,
+   "slot": "features",
+   "words": "Donation",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.8926897515020038,
+   "why": []
+  },
+  {
+   "message": 12,
+   "slot": "content",
+   "words": "later",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "timing of content delivery is not a firm commitment",
+    "vague word: \"later\""
+   ]
+  },
+  {
+   "message": 12,
+   "slot": "budget",
+   "words": "25k",
+   "answer": "firm",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "range or rough amount"
+   ]
+  },
+  {
+   "message": 13,
+   "slot": "features",
+   "words": "WhatsApp",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.9329929716444305,
+   "why": []
+  },
+  {
+   "message": 13,
+   "slot": "design",
+   "words": "Lakme",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "vague reference example",
+    "unsure word: \"Something like\""
+   ]
+  },
+  {
+   "message": 13,
+   "slot": "deadline",
+   "words": "Friday",
+   "answer": "ask",
+   "ai": "confirmed",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": 0.5930823275860564,
+   "why": [
+    "there is no exact date"
+   ]
+  },
+  {
+   "message": 14,
+   "slot": "pages",
+   "words": "usual pages",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "Vague description",
+    "there is no page count"
+   ]
+  },
+  {
+   "message": 14,
+   "slot": "features",
+   "words": "book",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.8342373633234782,
+   "why": []
+  },
+  {
+   "message": 14,
+   "slot": "deadline",
+   "words": "15 March",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.9589858940080688,
+   "why": []
+  },
+  {
+   "message": 15,
+   "slot": "pages",
+   "words": "3 pages",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.9425891389523314,
+   "why": []
+  },
+  {
+   "message": 15,
+   "slot": "design",
+   "words": "orange",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.743853293117994,
+   "why": []
+  },
+  {
+   "message": 15,
+   "slot": "budget",
+   "words": "15,000",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "rough amount and range",
+    "unsure word: \"can stretch\""
+   ]
+  },
+  {
+   "message": 16,
+   "slot": "features",
+   "words": "enquiry",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.8983389793243305,
+   "why": []
+  },
+  {
+   "message": 16,
+   "slot": "budget",
+   "words": "50-60k",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "range",
+    "the client gave more than one number"
+   ]
+  },
+  {
+   "message": 16,
+   "slot": "deadline",
+   "words": "Diwali",
+   "answer": "ask",
+   "ai": "confirmed",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": 0.7736729056023889,
+   "why": [
+    "there is no exact date"
+   ]
+  },
+  {
+   "message": 17,
+   "slot": "pages",
+   "words": "few pages",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "vague quantity",
+    "vague word: \"few\""
+   ]
+  },
+  {
+   "message": 17,
+   "slot": "content",
+   "words": "ready",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.506678184082474,
+   "why": []
+  },
+  {
+   "message": 17,
+   "slot": "deadline",
+   "words": "10 April",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.9119382443303307,
+   "why": []
+  },
+  {
+   "message": 18,
+   "slot": "features",
+   "words": "register",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.934574290020398,
+   "why": []
+  },
+  {
+   "message": 18,
+   "slot": "features",
+   "words": "user friendly",
+   "answer": "ask",
+   "ai": "not found",
+   "rules": "not found",
+   "briefready": "not found",
+   "sure": null,
+   "why": []
+  },
+  {
+   "message": 18,
+   "slot": "features",
+   "words": "UPI",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.9729181479592853,
+   "why": []
+  },
+  {
+   "message": 18,
+   "slot": "deadline",
+   "words": "three weeks",
+   "answer": "ask",
+   "ai": "confirmed",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": 0.7864482894262899,
+   "why": [
+    "there is no exact date"
+   ]
+  },
+  {
+   "message": 19,
+   "slot": "pages",
+   "words": "4 page",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.839074715946471,
+   "why": []
+  },
+  {
+   "message": 19,
+   "slot": "budget",
+   "words": "nahi",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "Budget is not decided yet",
+    "the client has not decided this yet"
+   ]
+  },
+  {
+   "message": 19,
+   "slot": "content",
+   "words": "Photos",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.8826554490812799,
+   "why": []
+  },
+  {
+   "message": 20,
+   "slot": "features",
+   "words": "listings",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.6379088590521514,
+   "why": []
+  },
+  {
+   "message": 20,
+   "slot": "approver",
+   "words": "Anita",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.930330899724806,
+   "why": []
+  },
+  {
+   "message": 20,
+   "slot": "features",
+   "words": "chat bot",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "phrased as a question",
+    "the client asked this as a question"
+   ]
+  },
+  {
+   "message": 21,
+   "slot": "pages",
+   "words": "7 pages",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.8868686017176607,
+   "why": []
+  },
+  {
+   "message": 21,
+   "slot": "features",
+   "words": "contact form",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.9296000941616357,
+   "why": []
+  },
+  {
+   "message": 21,
+   "slot": "budget",
+   "words": "20k",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "past figure"
+   ]
+  },
+  {
+   "message": 21,
+   "slot": "deadline",
+   "words": "new year",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "vague time",
+    "there is no exact date"
+   ]
+  },
+  {
+   "message": 22,
+   "slot": "features",
+   "words": "login",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.9612332879645328,
+   "why": []
+  },
+  {
+   "message": 22,
+   "slot": "budget",
+   "words": "60,000",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.8429793200432912,
+   "why": []
+  },
+  {
+   "message": 22,
+   "slot": "design",
+   "words": "clean",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "vague words",
+    "vague word: \"clean\""
+   ]
+  },
+  {
+   "message": 23,
+   "slot": "features",
+   "words": "map",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.7581907839803417,
+   "why": []
+  },
+  {
+   "message": 23,
+   "slot": "budget",
+   "words": "much money",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "vague amount",
+    "there is no amount"
+   ]
+  },
+  {
+   "message": 23,
+   "slot": "approver",
+   "words": "committee",
+   "answer": "ask",
+   "ai": "confirmed",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": 0.6996958719022437,
+   "why": [
+    "vague word: \"committee\""
+   ]
+  },
+  {
+   "message": 24,
+   "slot": "done",
+   "words": "buy the book",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.9301420123529345,
+   "why": []
+  },
+  {
+   "message": 24,
+   "slot": "deadline",
+   "words": "5 May",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.9518694322825717,
+   "why": []
+  },
+  {
+   "message": 25,
+   "slot": "deadline",
+   "words": "this month",
+   "answer": "ask",
+   "ai": "confirmed",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": 0.3943503658929181,
+   "why": [
+    "vague word: \"this month\""
+   ]
+  },
+  {
+   "message": 25,
+   "slot": "pages",
+   "words": "5 to 8",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "range",
+    "the client gave more than one number"
+   ]
+  },
+  {
+   "message": 25,
+   "slot": "design",
+   "words": "Logo",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.5488723326945956,
+   "why": []
+  },
+  {
+   "message": 25,
+   "slot": "budget",
+   "words": "1 lakh",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.783674659634603,
+   "why": []
+  },
+  {
+   "message": 26,
+   "slot": "features",
+   "words": "store locator",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.42862666864501353,
+   "why": []
+  },
+  {
+   "message": 26,
+   "slot": "features",
+   "words": "Hindi",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "introduced with ideally",
+    "unsure word: \"Ideally\""
+   ]
+  },
+  {
+   "message": 26,
+   "slot": "approver",
+   "words": "Kavita",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.9125007542074295,
+   "why": []
+  },
+  {
+   "message": 27,
+   "slot": "pages",
+   "words": "One page",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.9482767491264965,
+   "why": []
+  },
+  {
+   "message": 27,
+   "slot": "features",
+   "words": "reviews",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.8671606100838144,
+   "why": []
+  },
+  {
+   "message": 27,
+   "slot": "deadline",
+   "words": "Whenever",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "vague timeframe",
+    "there is no exact date"
+   ]
+  },
+  {
+   "message": 27,
+   "slot": "budget",
+   "words": "12k",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.9181326875870516,
+   "why": []
+  },
+  {
+   "message": 28,
+   "slot": "features",
+   "words": "quizzes",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.922521334647563,
+   "why": []
+  },
+  {
+   "message": 28,
+   "slot": "features",
+   "words": "certificates",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "client is not sure",
+    "unsure word: \"Not sure\""
+   ]
+  },
+  {
+   "message": 28,
+   "slot": "budget",
+   "words": "fifty thousand",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.6763811352219222,
+   "why": []
+  },
+  {
+   "message": 29,
+   "slot": "deadline",
+   "words": "12 February",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.9677226407627455,
+   "why": []
+  },
+  {
+   "message": 29,
+   "slot": "design",
+   "words": "pop",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "vague design instruction",
+    "vague word: \"Make it pop\""
+   ]
+  },
+  {
+   "message": 30,
+   "slot": "pages",
+   "words": "6 pages",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.9350611430698026,
+   "why": []
+  },
+  {
+   "message": 30,
+   "slot": "features",
+   "words": "appointments",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.8080370358482456,
+   "why": []
+  },
+  {
+   "message": 30,
+   "slot": "content",
+   "words": "write the text",
+   "answer": "firm",
+   "ai": "confirmed",
+   "rules": "confirmed",
+   "briefready": "confirmed",
+   "sure": 0.9587958266219395,
+   "why": []
+  },
+  {
+   "message": 30,
+   "slot": "budget",
+   "words": "reasonable",
+   "answer": "ask",
+   "ai": "unclear",
+   "rules": "unclear",
+   "briefready": "unclear",
+   "sure": null,
+   "why": [
+    "vague amount",
+    "vague word: \"reasonable\""
+   ]
+  }
+ ]
+}

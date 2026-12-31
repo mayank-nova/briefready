@@ -76,7 +76,8 @@ describe("API", () => {
   it.each([
     [apiError(400, "API key not valid"), 500, "key was not accepted"],
     [apiError(403), 500, "key was not accepted"],
-    [apiError(429), 429, "free AI limit"],
+    [apiError(404), 502, "not available"],
+    [apiError(429), 429, "AI limit"],
     [apiError(503), 502, "try again"],
     [apiError(), 504, "internet"],
     [Object.assign(new Error("timed out"), { name: "APIConnectionTimeoutError" }), 504, "too long"],
@@ -87,7 +88,7 @@ describe("API", () => {
     expect((await res.json()).error).toContain(words);
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("secret client text");
   });
-  it.each([apiError(503), apiError(429), apiError()])("uses the backup model when the first one fails: %o", async (error) => {
+  it.each([apiError(503), apiError(429), apiError(404), apiError()])("uses the backup model when the first one fails: %o", async (error) => {
     create.mockRejectedValueOnce(error).mockResolvedValueOnce(answer(SAMPLE_FACTS));
     expect((await analyze(post({ text: SAMPLE_MESSAGE }))).status).toBe(200);
     const [first, second] = create.mock.calls.map((c) => c[0].model);

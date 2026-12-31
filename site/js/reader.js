@@ -67,7 +67,7 @@ function vagueWords(item, text, at) {
 function why(item) {
   const said = curly(item.reasons.join("; ")), dot = (t) => cap(t) + (/[.!?”]$/.test(t) ? "" : ".");
   if (item.status === "missing") return "The client has not mentioned this.";
-  if (item.status === "confirmed") return "The AI found this, and the quote matches the message." + (said ? " " + dot(said) : "");
+  if (item.status === "confirmed") return (item.sure === undefined ? "The AI found this, and the quote matches the message." : "Two AI checks agree, and the quote matches the message.") + (said ? " " + dot(said) : "");
   return item.aiStatus === "confirmed" ? `The AI called this confirmed. Our check did not: ${said}.` : dot(said);
 }
 

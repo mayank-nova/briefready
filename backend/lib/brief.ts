@@ -21,6 +21,7 @@ export function editItem(brief: Brief, id: string, value: string): Brief {
             source: null,
             locked: true,
             editedByYou: true,
+            sure: undefined,
           }
         : i,
     ),

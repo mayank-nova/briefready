@@ -1,18 +1,20 @@
-// The only file that talks to the AI. It drafts; the other files check.
+// Asks the AI to list the facts. second.ts asks another AI about them; the other files check.
 // Runs on the server only, so the API key never reaches the browser.
 
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 import { ExtractionSchema, type Fact } from "./schema";
+import { addSecondOpinion } from "./second";
 import type { Brief } from "./types";
 
-// Both are fast and on Gemini's free tier. The second is only used when the
-// first is busy or out of free requests, so a demo does not stop.
+// All are on Gemini's free tier, and each has its own daily limit. The next one
+// is only used when the one before is busy or out of requests.
 const MODELS = [
   { model: "gemini-3.5-flash-lite", thinking_level: "low" },
   { model: "gemini-3.1-flash-lite", thinking_level: "low" },
+  { model: "gemini-helium", thinking_level: "low" },
 ] as const;
-const TIMEOUT_MS = 12_000;
+const TIMEOUT_MS = 11_000; // three tries and the second check still fit in the 40 seconds the page waits
 
 const SYSTEM = `You read a client's message to a freelance web developer and list what the client said about the project.
 
@@ -68,9 +70,9 @@ function explain(error: unknown): ExtractError {
   if (badKey || status === 401 || status === 403) {
     return new ExtractError("The Gemini API key was not accepted. Check .env.local.", 500);
   }
-  if (status === 404) return new ExtractError("The AI model is not available for this key.", 500);
+  if (status === 404) return new ExtractError("That AI model is not available. Please try again later.", 502);
   if (status === 429) {
-    return new ExtractError("The free AI limit was reached. Wait a minute. If it still fails, the daily limit is used up.", 429);
+    return new ExtractError("The AI limit was reached. Wait a minute. If it still fails, the daily limit is used up.", 429);
   }
   if (status !== undefined) return new ExtractError("The AI service returned an error. Please try again.", 502);
   if (error instanceof SyntaxError || error instanceof z.ZodError) {
@@ -116,16 +118,18 @@ export const extractWithAI: Extractor = async (text, current) => {
     return facts.map((f) => ({ ...f, quote: unescapeTags(f.quote), value: unescapeTags(f.value) }));
   };
 
-  try {
-    return await ask(MODELS[0]);
-  } catch (error) {
-    const first = explain(error);
-    // A bad key fails the same way on every model, so only try again for other problems.
-    if (first.httpStatus === 500) throw first;
+  let problem = new ExtractError("The AI is not available. Please try again.", 502);
+  for (const model of MODELS) {
+    let facts: Fact[];
     try {
-      return await ask(MODELS[1]);
-    } catch (second) {
-      throw explain(second);
+      facts = await ask(model);
+    } catch (error) {
+      problem = explain(error);
+      // A bad key fails the same way on every model, so only try again for other problems.
+      if (problem.httpStatus === 500) break;
+      continue;
     }
+    return addSecondOpinion(client, text, facts, current);
   }
+  throw problem;
 };

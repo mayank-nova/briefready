@@ -46,6 +46,8 @@ export type Item = {
   locked: boolean;
   /** True when the freelancer typed this in, so it has no client quote. */
   editedByYou: boolean;
+  /** How sure the second AI is that the client settled this, from 0 to 1. Not set if it did not run. */
+  sure?: number;
 };
 
 export type Conflict = { itemId: string; slot: Slot; oldValue: string; newValue: string };

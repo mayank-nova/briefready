@@ -208,7 +208,8 @@ function editItem(brief, id, value) {
 			reasons: ["added by you"],
 			source: null,
 			locked: true,
-			editedByYou: true
+			editedByYou: true,
+			sure: void 0
 		} : i)
 	});
 }

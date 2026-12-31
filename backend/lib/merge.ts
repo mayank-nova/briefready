@@ -22,6 +22,10 @@ function sameValue(slot: Slot, a: string, b: string): boolean {
   return x.length > 0 && x.length === y.length && x.every((n) => y.includes(n));
 }
 
+/** Below this, the second AI is doubtful enough to ask the client. Chosen on test set 1, where no firm detail scored under 0.42. */
+export const SURE_ENOUGH = 0.4;
+export const SECOND_DOUBT = "a second AI check was not sure the client has settled this";
+
 /** Checks one AI fact against the real message. Only a fact with no reasons stays Confirmed. */
 export function checkFact(fact: Fact, message: Message, id: string, context?: string): Item {
   const spans = findQuote(message.text, fact.quote);
@@ -37,6 +41,8 @@ export function checkFact(fact: Fact, message: Message, id: string, context?: st
       reasons.push(...guard({ slot: fact.slot, value: fact.value, message: message.text, ...span, context }));
     }
   }
+  // One clear reason is enough. The second opinion speaks up only where the rules found nothing.
+  if (!reasons.length && fact.sure !== undefined && fact.sure < SURE_ENOUGH) reasons.push(SECOND_DOUBT);
   const span = spans[0];
   return {
     id,
@@ -50,6 +56,7 @@ export function checkFact(fact: Fact, message: Message, id: string, context?: st
       : null,
     locked: false,
     editedByYou: false,
+    ...(fact.sure !== undefined && { sure: fact.sure }),
   };
 }
 

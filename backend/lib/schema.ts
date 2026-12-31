@@ -14,7 +14,8 @@ export const FactSchema = z.object({
   relation: z.enum(["none", "same", "changes"]),
 });
 export const ExtractionSchema = z.object({ facts: z.array(FactSchema) });
-export type Fact = z.infer<typeof FactSchema>;
+/** `sure` comes from the second AI check, never from the first AI. See second.ts. */
+export type Fact = z.infer<typeof FactSchema> & { sure?: number };
 
 const status = z.enum(["confirmed", "unclear", "missing"]);
 const text = z.string().max(MAX_MESSAGE_LENGTH);
@@ -45,6 +46,7 @@ export const BriefSchema = z.object({
           .nullable(),
         locked: z.boolean(),
         editedByYou: z.boolean(),
+        sure: z.number().min(0).max(1).optional(),
       }),
     )
     .max(200),
