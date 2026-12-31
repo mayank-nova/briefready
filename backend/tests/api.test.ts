@@ -50,6 +50,14 @@ describe("API", () => {
     expect((await broken.json()).error).toContain("start again");
     expect(create).not.toHaveBeenCalled();
   });
+  it("says a brief is full instead of calling it damaged", async () => {
+    create.mockResolvedValue(answer([]));
+    const brief = await (await analyze(post({ text: "hi" }))).json();
+    brief.messages = Array.from({ length: 21 }, (_, i) => ({ id: `msg_${i + 1}`, text: "hi" }));
+    const full = await reply(post({ brief, reply: "hi" }));
+    expect(full.status).toBe(413);
+    expect((await full.json()).error).toContain("full");
+  });
   it("limits one visitor to 10 requests a minute", async () => {
     create.mockResolvedValue(answer([]));
     const codes = [];

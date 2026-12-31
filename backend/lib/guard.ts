@@ -14,7 +14,7 @@ const HEDGE = [
   "would love", "some ?day", "one day", "eventually", "at some point", "(?:was|were|are|been|just) thinking", "wondering",
   "let'?s see", "we'?ll see", "if (?:needed|required|you can|we can|there'?s time|time allows)", "can stretch", "open to",
   "not (?:convinced|certain|final|fixed)",
-  "optional(?:ly)?", "sometime", "would prefer", "we'd prefer", "i'd prefer", "either", "could (?:be|have)", "not a priority",
+  "optional(?:ly)?", "sometime", "something like", "some kind of", "sort of", "would prefer", "we'd prefer", "i'd prefer", "either", "could (?:be|have)", "not a priority",
   "(?:budget|deadline) was", "and see", "aa?s ?paa?s",
   "shayad", "ho sakta", "dekhte", "dekhenge", "dekhna", "sochte", "sochenge", "soch rahe", "pata nahi", "baad mein", "baad me",
 ].join("|");
@@ -31,10 +31,33 @@ const NEGATION_AFTER =
   /\bnahin?\b|(?:not|n'?t|nahi|nahin)\s+(?:be\s+)?(?:needed|required|necessary|important|confirmed|final(?:ised|ized)?|decided|ready|chahiye)\b/i;
 
 const VAGUE_RE =
-  /\b(?:modern|quick(?:ly)?|fast|soon|asap|urgent(?:ly)?|nice|clean|professional|simple|premium|cheap|affordable|reasonable|good|great|cool|attractive|unique|jaldi|accha|achha|sasta)\b/i;
+  /\b(?:modern|quick(?:ly)?|fast|soon|asap|urgent(?:ly)?|nice|clean|professional|simple|premium|cheap|affordable|reasonable|good|great|cool|attractive|unique|jaldi|accha|achha|sasta|user[- ]?friendly|high[- ]quality|eye[- ]?catching|stunning|beautiful|sleek|elegant|stand out|make it pop)\b/i;
 const VAGUE_AMOUNT_RE = /\b(?:few|some|several|couple|many|multiple|low|small|tight|flexible|kuch)\b/i;
 const VAGUE_DATE_RE =
   /\b(?:(?:next|this|coming|end of(?: the)?) (?:week|month|quarter|year)|month end|year end)\b/i;
+
+/** Words that name no one person, or that nobody can check. */
+const VAGUE_IN_SLOT: Partial<Record<Slot, RegExp>> = {
+  approver: /\b(?:some(?:one|body)|any(?:one|body)|every(?:one|body)|koi|we all|committee|board|(?:the|our) (?:whole |entire )?team(?! lead))\b/i,
+  done: /\b(?:happy|satisfied)\b/i,
+  content: /\blater\b/i,
+};
+
+const MONTH_RE =
+  /\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/i;
+/** "10 days" and "Q2" have a number in them, but they are not a date. */
+const NOT_A_DATE = /\b\d+\s*-?\s*(?:hours?|days?|din|weeks?|haft[ae]|months?|mahin[ae])\b|\bq[1-4]\b/gi;
+const LISTS_PAGES = /\b(?:home|about|contact|services?|menu|gallery|shop|blog|faqs?|pricing|team)\b/i;
+
+/** "The budget is fixed" sounds firm, but it does not say how much. */
+function whatIsMissing(slot: Slot, said: string): string | undefined {
+  // "The one we discussed" is not an amount, but "one lakh" is.
+  const sums = said.replace(/\bone\b(?!\s+(?:thousand|hazaa?r|lakh|lac|crore))/gi, "");
+  if (slot === "budget" && !numbersIn(sums).length) return "there is no amount";
+  if (slot === "pages" && !numbersIn(said).length && !LISTS_PAGES.test(said)) return "there is no page count";
+  const dated = said.replace(NOT_A_DATE, "");
+  if (slot === "deadline" && !/\d/.test(dated) && !MONTH_RE.test(dated)) return "there is no exact date";
+}
 
 /** "I want a chatbot but I am not convinced" */
 const DOUBT_AFTER_BUT =
@@ -54,18 +77,27 @@ const lastEnd = (re: RegExp, s: string) => {
 
 const NUMBER_WORDS: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
-  eleven: 11, twelve: 12, fifteen: 15, twenty: 20,
+  eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70,
+  eighty: 80, ninety: 90,
 };
-const SCALE: Record<string, number> = { k: 1e3, thousand: 1e3, lakh: 1e5, lac: 1e5, crore: 1e7 };
+const SCALE: Record<string, number> = { k: 1e3, thousand: 1e3, hazar: 1e3, hazaar: 1e3, lakh: 1e5, lac: 1e5, crore: 1e7 };
+const SCALES = "thousand|hazaa?r|lakh|lac|crore";
+const DIGITS_RE = new RegExp(`(\\d[\\d,]*(?:\\.\\d+)?)(?:\\s*(k|${SCALES})s?\\b)?`, "gi");
+const WORDS_RE = new RegExp(
+  `\\b(?:(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)[ -])?(${Object.keys(NUMBER_WORDS).join("|")})(?:\\s+(${SCALES})s?)?\\b`,
+  "gi",
+);
 
-/** Numbers in a text: "50k", "₹50,000" and "50000" all come out as 50000. */
+/** Numbers in a text: "50k", "₹50,000", "50000" and "fifty thousand" all come out as 50000. */
 export function numbersIn(s: string): number[] {
   const out: number[] = [];
-  for (const m of normalize(s).matchAll(/(\d[\d,]*(?:\.\d+)?)(?:\s*(k|thousand|lakh|lac|crore)s?\b)?/gi)) {
+  for (const m of normalize(s).matchAll(DIGITS_RE)) {
     const n = Number(m[1].replace(/,/g, ""));
     out.push(Math.round(n * (m[2] ? SCALE[m[2].toLowerCase()] : 1) * 100) / 100);
   }
-  for (const w of s.toLowerCase().match(/[a-z]+/g) ?? []) if (w in NUMBER_WORDS) out.push(NUMBER_WORDS[w]);
+  for (const [, tens, word, scale] of normalize(s).toLowerCase().matchAll(WORDS_RE)) {
+    out.push(((tens ? NUMBER_WORDS[tens] : 0) + NUMBER_WORDS[word]) * (scale ? SCALE[scale] : 1));
+  }
   return out;
 }
 
@@ -129,6 +161,7 @@ export function guard({ slot, value, message, start, end, context }: GuardInput)
   const vagueText = checksQuote ? `${value} ${quote}` : value;
   const vague =
     vagueText.match(VAGUE_RE)?.[0] ??
+    `${value} ${quote}`.match(VAGUE_IN_SLOT[slot] ?? /(?!)/)?.[0] ??
     (slot === "pages" || slot === "budget" ? vagueText.match(VAGUE_AMOUNT_RE)?.[0] : undefined) ??
     (slot === "deadline" ? vagueText.match(VAGUE_DATE_RE)?.[0] : undefined);
   if (vague) reasons.push(`vague word: "${vague}"`);
@@ -162,10 +195,14 @@ export function guard({ slot, value, message, start, end, context }: GuardInput)
   const known = numbersIn(support);
   const extra = numbersIn(value.replace(/\bone\b/gi, "")).filter((n) => !known.includes(n));
   if (extra.length) reasons.push(`number not in the client's words: ${extra.join(", ")}`);
-  const words = contentWords(value).filter((w) => !/\d/.test(w) && !(w in NUMBER_WORDS));
+  const words = contentWords(value).filter((w) => !/\d/.test(w) && !Object.hasOwn(NUMBER_WORDS, w));
   const supportWords = contentWords(support);
   const matched = words.filter((w) => supportWords.some((s) => sameWord(w, s)));
   if (words.length && matched.length < words.length / 2) reasons.push("the quote does not say this");
+
+  // 8. A firm tone is not an answer: a budget needs an amount and a deadline needs a date
+  const missing = reasons.length ? undefined : whatIsMissing(slot, support);
+  if (missing) reasons.push(missing);
 
   return reasons;
 }

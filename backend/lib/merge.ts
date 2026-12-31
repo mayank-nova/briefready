@@ -7,6 +7,11 @@ import type { Fact } from "./schema";
 import { SINGLE_SLOTS, type Brief, type Item, type Message, type Slot } from "./types";
 import { findQuote, normalize } from "./verify";
 
+/** Words repeated more often than this are not checked one by one. It keeps odd input fast. */
+const MAX_USES = 40;
+/** Keeps a brief inside the limits in schema.ts, so a reply can always be added. */
+const MAX_FACTS = 150;
+
 const tidy = (s: string) =>
   normalize(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
@@ -24,6 +29,8 @@ export function checkFact(fact: Fact, message: Message, id: string, context?: st
   if (fact.status === "unclear") reasons.push(fact.note?.trim() || "the AI was not sure about this");
   if (spans.length === 0) {
     reasons.push("this quote is not in the client's message");
+  } else if (spans.length > MAX_USES) {
+    reasons.push("these words are repeated too many times to check");
   } else {
     // If the words appear more than once, one doubtful use is enough to ask.
     for (const span of spans) {
@@ -54,7 +61,7 @@ export function addMessage(current: Brief | null, text: string, facts: Fact[]): 
   let conflicts = [...(current?.conflicts ?? [])];
   let nextId = 1 + Math.max(0, ...items.map((i) => Number(/^i(\d+)$/.exec(i.id)?.[1] ?? 0)));
 
-  for (const fact of facts) {
+  for (const fact of facts.slice(0, MAX_FACTS)) {
     if (!fact.value.trim()) continue;
     const linked = items.find((i) => i.id === fact.relatesTo && i.slot === fact.slot);
     const question = current?.questions.find((q) => q.slot === fact.slot)?.text;

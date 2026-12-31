@@ -40,6 +40,9 @@ export async function handle<T>(
   const parsed = schema.safeParse(json);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
+    if (issue?.code === "too_big" && issue.path.join() === "brief,messages") {
+      return fail("This brief is full. Start a new message.", 413);
+    }
     if (issue?.path[0] === "brief") return fail("The saved brief is damaged. Please start again.", 400);
     return fail(issue?.message ?? "Invalid request.", 400);
   }

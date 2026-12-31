@@ -17,8 +17,8 @@ async function post(path, body) {
   let r, data;
   try { r = await fetch("/api/" + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(40_000) }); data = await r.json(); } catch { /* handled below */ }
   if (r?.ok && Array.isArray(data?.items)) return data;
-  /* 429 and 5xx gateway texts are written for users. A 500 is about setup, so visitors get a plain line instead. */
-  throw new Error([429, 502, 504].includes(r?.status) && data?.error ? data.error : "The AI reader is not available right now.");
+  /* 413, 429 and 5xx gateway texts are written for users. A 500 is about setup, so visitors get a plain line instead. */
+  throw new Error([413, 429, 502, 504].includes(r?.status) && data?.error ? data.error : "The AI reader is not available right now.");
 }
 
 /* Reads every text that `history` does not cover yet, in order. */

@@ -124,6 +124,9 @@ const HEDGE = [
 	"not (?:convinced|certain|final|fixed)",
 	"optional(?:ly)?",
 	"sometime",
+	"something like",
+	"some kind of",
+	"sort of",
 	"would prefer",
 	"we'd prefer",
 	"i'd prefer",
@@ -148,6 +151,32 @@ const HEDGE = [
 new RegExp(`(?<![\\w'])(?:${HEDGE})(?![\\w'])|\\d ?-?ish\\b`, "i");
 new RegExp(`^\\s*[,(-]\\s*(${HEDGE})\\s*(?:[.,;!?)\\n]|$)`, "i");
 new RegExp(`(?:^|[.,;!?\\n])\\s*(${HEDGE})\\s*,\\s*$`, "i");
+const NUMBER_WORDS = {
+	one: 1,
+	two: 2,
+	three: 3,
+	four: 4,
+	five: 5,
+	six: 6,
+	seven: 7,
+	eight: 8,
+	nine: 9,
+	ten: 10,
+	eleven: 11,
+	twelve: 12,
+	fifteen: 15,
+	twenty: 20,
+	thirty: 30,
+	forty: 40,
+	fifty: 50,
+	sixty: 60,
+	seventy: 70,
+	eighty: 80,
+	ninety: 90
+};
+const SCALES = "thousand|hazaa?r|lakh|lac|crore";
+new RegExp(`(\\d[\\d,]*(?:\\.\\d+)?)(?:\\s*(k|${SCALES})s?\\b)?`, "gi");
+new RegExp(`\\b(?:(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)[ -])?(${Object.keys(NUMBER_WORDS).join("|")})(?:\\s+(${SCALES})s?)?\\b`, "gi");
 new Set("a an the and or of for to in on by is are be with our we i my your you it its has have need needs want wants this that already will should can let please us client site website".split(" "));
 // backend/lib/merge.ts
 /** Recalculates the gaps and questions. Call it after any change to the items. */

@@ -45,3 +45,9 @@ test("curly apostrophes from phones work, and the quote keeps them", () => {
 });
 test("a date the client calls soft stays unclear", () => { const d = get(S.dental.text, "deadline", [S.dental.reply]); assert.equal(d.s, "maybe"); assert.match(d.val, /15 Feb/); assert.match(d.why, /not a hard deadline/); assert.equal(get("Launch on 5 March 2027. That is a hard deadline.", "deadline").s, "yes"); });
 test("hostile input stays fast", () => { for (const t of ["1 ".repeat(3000), "1,".repeat(3000), "a.".repeat(3000), "if budget ".repeat(600), "ignore ".repeat(850), "a@".repeat(3000), "(1-".repeat(2000), "budget 1".repeat(750), "5 to ".repeat(1200)]) { const t0 = performance.now(); build(t); mask(t); assert.ok(performance.now() - t0 < 700, t.slice(0, 12) + " " + (performance.now() - t0)); } });
+
+test("sign-off needs a real person, not a group, a stranger or a date", () => {
+  const who = (t) => build(t, [], {}).items.find((i) => i.id === "signoff").s;
+  for (const t of ["Someone from our team will approve", "Our team will approve it", "Someone will sign off", "Anyone can approve", "The marketing people will approve it", "They will approve it", "We need approval by Monday", "Approval by next week please"]) assert.equal(who(t), "maybe", t);
+  for (const t of ["Riya will approve the design.", "riya will approve the design", "My boss signs off.", "I will approve it", "i will approve everything", "Final approval by Asha", "Our founder approves", "My sister Meera will approve the design", "my brother approves it"]) assert.equal(who(t), "yes", t);
+});
