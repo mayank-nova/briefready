@@ -71,20 +71,36 @@ The rules can only move a detail down to Unclear. They never move one up. For ex
 
 The API is described in [backend/README.md](backend/README.md).
 
-## The three improvements we named in Round 1
+## Our three named improvements
 
-| Improvement | Status | Proof |
+The first version of each one works now. Round 3 finishes them.
+
+| Improvement | Working in Round 2 | Round 3 target |
 |---|---|---|
-| **Grounding Gate**: a quote alone is not enough to be Confirmed | Built | 102 labelled phrases: 57 that must be marked Unclear and 45 that must stay Confirmed. All pass |
-| **Locked Reply Diff**: a reply never silently overwrites anything | Built | Tests check that your own edits always win, that old answers stay on record, and that two different answers become a question |
-| **Span Test Harness**: every quote is checked by position | Built | Tests cut each quote out of the message by its position and compare it, for the message and for replies |
+| **1. Grounding Gate**: a quote alone is not enough to be Confirmed | 138 labelled phrases: 80 that must be marked Unclear and 58 that must stay Confirmed. All pass. It is also [measured against the AI alone](#briefready-compared-with-the-ai-alone) | Repeat the comparison with real client messages, shared with permission |
+| **2. Locked Reply Diff**: a reply never silently overwrites anything | Tests check that your own edits always win, that old answers stay on record, and that two different answers become a question | Measure how often a reply is read correctly, with labelled replies |
+| **3. Span Test Harness**: every quote is checked by position | Tests cut each quote out of the message by its position and compare it. In the comparison below, all 102 quotes shown matched | Run every test automatically on each push to GitHub |
 
-The 102 phrases test the checking code. We have not yet measured the whole tool against the AI on its own, which was also part of the plan.
+### BriefReady compared with the AI alone
+
+With Claude Code's help we wrote 30 client messages, and set the right answer for 93 details in them before the first run. Each detail is either firm, or something to ask about first. The AI's own answer and our final answer come from the same request.
+
+| Measured on 1 January 2027 | AI alone | BriefReady |
+|---|---|---|
+| Needed a question, but was marked Confirmed (lower is better) | 6 of 37 | **1 of 37** |
+| Firm, and kept as Confirmed (higher is better) | 54 of 55 | 54 of 55 |
+
+For example, the AI alone accepted "by Friday", "in three weeks" and "in Q2" as confirmed deadlines. BriefReady asks for the exact date.
+
+- **What it got wrong:** it accepted "the committee will approve it" as a named approver. We fixed that afterwards and left the numbers as first measured.
+- **Limits of this test:** the messages are made up, and they were written by the same side that built the checks. "AI alone" already has our careful instructions. The AI did not list one of the 93 details at all, so it is not counted.
+
+Every message, answer and result is in [`tests/compare/`](tests/compare).
 
 ### What changed since the plan
 
 - **AI:** the plan named the Claude API. We use Google Gemini, which has a free plan.
-- **Test phrases:** we planned 25 to 30 and have 102.
+- **Test phrases:** we planned 25 to 30 and have 138.
 - **Checklist:** the API covers the eight planned details. The website adds two more, the goal and the rounds of changes.
 - **Locking:** there is no separate lock button. Any line you edit is kept as you wrote it.
 
@@ -113,10 +129,12 @@ To use the AI as well, copy `backend/.env.example` to `backend/.env.local`, add 
 
 | From | Command | Checks |
 |---|---|---|
-| `backend` | `npm test` | 143 tests of the quote finder, the doubt rules, replies and the API |
-| `briefready` | `node --test tests/*.test.mjs` | 41 tests of the browser rules, and of the website together with the real API code |
+| `backend` | `npm test` | 182 tests of the quote finder, the doubt rules, replies and the API |
+| `briefready` | `node --test tests/*.test.mjs` | 42 tests of the browser rules, and of the website together with the real API code |
 
 No key is needed. Run `npm install` in `backend` first.
+
+`node tests/compare/compare.mjs` repeats the comparison above on the live site. It takes about 4 minutes and uses 30 AI calls.
 
 ## Privacy, safety and access
 
@@ -132,7 +150,7 @@ The full text is on the [privacy page](https://brief-ready.duckdns.org/privacy/)
 ## Known limits
 
 - The AI can read the same message slightly differently each time.
-- The doubt rules are word lists in English and some Hindi in English letters, so they miss unusual phrasing. For example, "before Easter" can pass as a firm date.
+- The doubt rules are word lists in English and some Hindi in English letters, so they miss unusual phrasing.
 - The free Gemini plan has a daily limit. After that, the built-in rules take over for new messages.
 - The request limit is counted on each server copy, so it only slows down casual misuse.
 
@@ -140,9 +158,10 @@ The full text is on the [privacy page](https://brief-ready.duckdns.org/privacy/)
 
 ## What comes next
 
-1. Compare the whole tool with the AI on its own, using full client messages with known answers.
-2. Watch freelancers use it on their own client messages, and fix what slows them down.
-3. Add more phrases and languages to the doubt rules.
+The three Round 3 targets are in [the table above](#our-three-named-improvements). After those:
+
+1. Watch freelancers use it on their own client messages, and fix what slows them down.
+2. Add more phrases and languages to the doubt rules.
 
 ## What we used
 
@@ -161,7 +180,7 @@ The full text is on the [privacy page](https://brief-ready.duckdns.org/privacy/)
 |---|---|
 | [`site/`](site) | The website |
 | [`backend/`](backend) | The API: the AI call, the quote finder and the doubt rules |
-| [`tests/`](tests) | Website tests, and a small server that runs both parts locally |
+| [`tests/`](tests) | Website tests, the comparison with the AI alone, and a small server that runs both parts locally |
 | [`docs/round-1/`](docs/round-1) | The Round 1 pitch deck |
 | [`docs/early-designs/`](docs/early-designs) | Design ideas we tried first. Not part of the product |
 
